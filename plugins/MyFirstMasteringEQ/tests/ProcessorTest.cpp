@@ -1330,6 +1330,11 @@ int main()
                            && abBButton->getBounds().getRight() <= abCopyButton->getBounds().getX(),
                        "the A/B buttons do not overlap");
 
+                if (oversamplingBox != nullptr)
+                    check (inside (*oversamplingBox)
+                               && oversamplingBox->getBounds().getX() > abCopyButton->getBounds().getRight(),
+                           "the OS box fits at the right end of the compare row");
+
                 check (abAButton->getToggleState() && ! abBButton->getToggleState(),
                        "slot A is shown as active at start");
 
