@@ -110,6 +110,11 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
 - **バイパスはレイテンシ整合させる**。`processBlockBypassed()` を自前でオーバーライドし、
   「遅延させただけの入力」へクロスフェードする。JUCE 既定の実装はレイテンシを守らない。
 - `juce::dsp::Oversampling` は `useIntegerLatency = true` で作り、報告レイテンシを整数にする。
+  整数にしないと、報告値（丸めた値）と実際の遅延がずれ、ホストの補正が合わない。
+- **`setLatencySamples()` を音声スレッドから呼ばない**。JUCE 9 の実装はリスナーロックを
+  取って `updateHostDisplay()` を同期で呼ぶ。音声スレッドは `reportedLatency`（atomic）に
+  書くだけにして、`publishLatency()` をメッセージスレッド（10 Hz の内部タイマー）から
+  呼んでホストへ渡す。
 - サンプルレート依存の係数を UI スレッドで作らない（`prepareToPlay()` で作る）。
 - 0 dB / off のときに「数学的には恒等」でも bit-exact にならない場合がある（FMA）。
   素通しを保証したいところは恒等係数に差し替える。このとき**フィルタの状態
@@ -124,6 +129,15 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
   係数は `processingSampleRate`（= セッションのレート × 倍率）で計算し、スムージングは
   `retuneSmoothing()` で実時間の長さに直す。切り替えは「ドライへ 10 ms フェード →
   切り替え → 戻す」で、`switchingOversampling` の間は Bypass が wet ターゲットを触らない。
+  切り替え時に使うチェインは `reset()` してから使う（前回のリサンプラ状態が残ると
+  戻した瞬間に残響が出る）。`prepareToPlay()` では `switchingOversampling` を落とす。
+- **ドライ側にも同じ遅延をかける**。オーバーサンプリング中は wet がリサンプラ分だけ
+  遅れるので、ドライは `dryDelayBuffer`（固定サイズのリング）で同じサンプル数だけ遅らせる。
+  これをしないとクロスフェードが別々の時刻の音を混ぜ、バイパス中だけトラックが前にずれる
+  （ホストは報告レイテンシを補正したままなので）。1x では遅延 0。
+- 周波数特性グラフのカーブは `processingSampleRate` で描く（`setProcessingRateSource()`）。
+  セッションのレートで描くと、2x/4x のときに高いバンドの裾が実際の音とずれる。
+  スペクトラムのビン周波数だけはセッションのレート。
 
 - スペクトラム表示は `Source/SpectrumAnalyzer.h`。**オーディオスレッドは
   `push()` でリングバッファに書くだけ**（`juce::AbstractFifo`、ロックなし・確保なし）、

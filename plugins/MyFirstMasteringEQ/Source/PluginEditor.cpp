@@ -121,6 +121,10 @@ MyFirstMasteringEQAudioProcessorEditor::MyFirstMasteringEQAudioProcessorEditor (
 
     curve.setComponentID ("frequencyResponseCurve");
     curve.setSpectrumSource (&processorRef.getSpectrumAnalyzer());
+
+    // The bands are designed at the oversampled rate, so the curve has to be too,
+    // or a high band's skirt would not match what is heard.
+    curve.setProcessingRateSource ([this] { return processorRef.getProcessingSampleRate(); });
     curve.onBandSelected = [this] (int band) { selectBand (band); };
     addAndMakeVisible (curve);
 
@@ -362,7 +366,7 @@ void MyFirstMasteringEQAudioProcessorEditor::updateInfoLabel()
                             + juce::String (processorRef.getActiveChannelCount()) + " ch   "
                             + juce::String (processorRef.getCurrentBlockSize()) + " samples   "
                             + juce::String (processorRef.getOversamplingFactor()) + "x   "
-                            + "lat " + juce::String (processorRef.getLatencySamples());
+                            + "lat " + juce::String (processorRef.getReportedLatency());
 
     infoLabel.setText (text, juce::dontSendNotification);
 }

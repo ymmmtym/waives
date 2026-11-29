@@ -44,6 +44,14 @@ public:
         the headless tests call it directly because no message loop is pumped. */
     void updateSpectrum();
 
+    /** The rate the bands are designed for: the session rate times the
+        oversampling factor. Falls back to the session rate. */
+    void setProcessingRateSource (std::function<double()> source)
+    {
+        getProcessingSampleRate = std::move (source);
+        refreshNow();
+    }
+
     /** Where the spectrum behind the curves comes from; nullptr draws none. */
     void setSpectrumSource (waives::spectrum::Analyzer* source) noexcept { spectrumSource = source; }
 
@@ -100,6 +108,7 @@ private:
     Snapshot readSnapshot() const;
     static bool isDifferent (const Snapshot& a, const Snapshot& b) noexcept;
     double effectiveSampleRate() const noexcept;
+    double designSampleRate() const noexcept;
 
     int nodeAt (juce::Point<float> position) const;
     juce::Point<float> nodePosition (int band, juce::Rectangle<float> plot) const;
@@ -115,6 +124,7 @@ private:
 
     juce::AudioProcessorValueTreeState& apvts;
     std::function<double()> getSampleRate;
+    std::function<double()> getProcessingSampleRate;
 
     Snapshot lastSnapshot;
     int selectedBand = 0;

@@ -41,7 +41,8 @@ namespace ParamIDs
     inline constexpr const char* oversampling = "oversampling";
 }
 
-class MyFirstMasteringEQAudioProcessor final : public juce::AudioProcessor
+class MyFirstMasteringEQAudioProcessor final : public juce::AudioProcessor,
+                                               private juce::Timer
 {
 public:
     MyFirstMasteringEQAudioProcessor();
@@ -112,6 +113,25 @@ public:
 
     /** 1, 2 or 4: the factor the bands run at. */
     int getOversamplingFactor() const noexcept { return activeOversamplingFactor.load (std::memory_order_relaxed); }
+
+    /** The sample rate the bands are designed for: the session rate times the
+        oversampling factor. */
+    double getProcessingSampleRate() const noexcept
+    {
+        return processingSampleRate.load (std::memory_order_relaxed);
+    }
+
+    /** The latency the plugin reports. Safe to read from any thread, unlike
+        AudioProcessor::getLatencySamples(). */
+    int getReportedLatency() const noexcept
+    {
+        return reportedLatency.load (std::memory_order_relaxed);
+    }
+
+    /** Hands `reportedLatency` to the host. Only the message thread may call it:
+        setLatencySamples() walks the listener list under a lock. The internal
+        timer calls it ten times a second. */
+    void publishLatency() noexcept;
 
 private:
     // Biquad in transposed direct form II. Plain floats only, so retuning and
@@ -187,6 +207,8 @@ private:
         oversampler and fades back in. Called once per block. */
     void updateOversampling() noexcept;
 
+    void timerCallback() override;
+
     // Both of these expect abLock to be held.
     void storeActiveAbSnapshot();
     void recallAbSnapshot (int slot);
@@ -222,6 +244,16 @@ private:
     // True from the moment the factor changed until the switch has been made.
     // While it is set the wet target belongs to the duck, not to the bypass.
     bool switchingOversampling = false;
+
+    // The audio thread stores the latency here; the timer copies it into the
+    // host-facing value on the message thread.
+    std::atomic<int> reportedLatency { 0 };
+
+    // The wet path is delayed by the resampler, so the dry signal is delayed by
+    // the same amount. That keeps the crossfade on one instant of audio and
+    // keeps the plugin's delay constant when it is bypassed.
+    juce::AudioBuffer<float> dryDelayBuffer;
+    int dryDelayWriteIndex = 0;
 
     // Both are prepared in prepareToPlay(), so changing the factor mid-session
     // only switches which one runs.

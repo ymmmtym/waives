@@ -537,7 +537,65 @@ int main()
         check (finite, "a live switch produces no NaN or infinity");
         check (peak < 1.5f, "a live switch does not overshoot");
         check (live.getOversamplingFactor() == 2, "a live switch takes effect without a restart");
-        check (live.getLatencySamples() > 0, "the latency is reported after a live switch");
+        check (live.getReportedLatency() > 0, "the audio thread publishes the latency of a live switch");
+
+        // setLatencySamples() locks, so the audio thread only publishes the
+        // value; the message thread hands it over.
+        live.publishLatency();
+        check (live.getLatencySamples() == live.getReportedLatency(),
+               "the host is told the latency without a lock on the audio thread");
+    }
+
+    // A bypassed plugin has to delay the track by the latency it reports, or
+    // engaging the bypass would move the audio in time while the host still
+    // compensates the reported delay.
+    {
+        const auto bypassedImpulse = [] (float oversamplingValue)
+        {
+            MyFirstMasteringEQAudioProcessor delayed;
+            setParameterValue (delayed, ParamIDs::bypass, 1.0f);
+            setParameterValue (delayed, ParamIDs::oversampling, oversamplingValue);
+            delayed.setPlayConfigDetails (2, 2, 48000.0, 512);
+            delayed.prepareToPlay (48000.0, 512);
+
+            juce::MidiBuffer impulseMidi;
+            juce::AudioBuffer<float> block (2, 512);
+
+            // Let the bypass fade finish before the impulse arrives.
+            for (int warmUp = 0; warmUp < 4; ++warmUp)
+            {
+                block.clear();
+                delayed.processBlock (block, impulseMidi);
+            }
+
+            block.clear();
+            block.setSample (0, 0, 1.0f);
+            block.setSample (1, 0, 1.0f);
+            delayed.processBlock (block, impulseMidi);
+
+            int peakIndex = 0;
+            float peak = 0.0f;
+
+            for (int i = 0; i < block.getNumSamples(); ++i)
+            {
+                const auto magnitude = std::abs (block.getSample (0, i));
+
+                if (magnitude > peak)
+                {
+                    peak = magnitude;
+                    peakIndex = i;
+                }
+            }
+
+            return std::make_pair (peakIndex, delayed.getReportedLatency());
+        };
+
+        const auto [plainIndex, plainLatency] = bypassedImpulse (0.0f);
+        check (plainLatency == 0 && plainIndex == 0, "a bypassed 1x plugin does not delay the signal");
+
+        const auto [delayedIndex, delayedLatency] = bypassedImpulse (1.0f);
+        check (delayedLatency > 0 && delayedIndex == delayedLatency,
+               "a bypassed 2x plugin delays the signal by the latency it reports");
     }
 
     //==========================================================================
