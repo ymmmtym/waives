@@ -674,7 +674,17 @@ void MyFirstMasteringEQAudioProcessor::setStateInformation (const void* data, in
         const auto wrapper = loaded.getChildWithName (slot == 0 ? "AB_A" : "AB_B");
         const auto stored = wrapper.getNumChildren() > 0 ? wrapper.getChild (0) : juce::ValueTree();
 
-        abSnapshots[(size_t) slot] = stored.isValid() ? extractParameters (stored) : juce::ValueTree();
+        if (! stored.isValid())
+        {
+            abSnapshots[(size_t) slot] = juce::ValueTree();
+            continue;
+        }
+
+        // The preset name travels with the slot, and dropping it here would make
+        // the next save differ from the one just loaded.
+        abSnapshots[(size_t) slot] = extractParameters (stored);
+        abSnapshots[(size_t) slot].setProperty ("programIndex",
+                                                stored.getProperty ("programIndex", index), nullptr);
     }
 
     activeAbSlot.store (juce::jlimit (0, 1, (int) loaded.getProperty ("abSlot", 0)),

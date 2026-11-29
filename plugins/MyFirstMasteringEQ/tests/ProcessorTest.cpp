@@ -422,6 +422,23 @@ int main()
         check (twiceRestored.getValueTreeState().state.getNumChildren() == 4 * ParamIDs::numBands + 1,
                "saving twice keeps the parameter list flat");
 
+        // Saving, reloading and saving again has to produce the same bytes: the
+        // CLAP validator compares them, and an A/B wrapper that lost a property
+        // on load made every second save differ.
+        juce::MemoryBlock original;
+        abProcessor.getStateInformation (original);
+
+        MyFirstMasteringEQAudioProcessor roundTrip;
+        roundTrip.setStateInformation (original.getData(), (int) original.getSize());
+
+        juce::MemoryBlock afterRoundTrip;
+        roundTrip.getStateInformation (afterRoundTrip);
+
+        check (original.getSize() == afterRoundTrip.getSize()
+                   && std::memcmp (original.getData(), afterRoundTrip.getData(),
+                                   original.getSize()) == 0,
+               "a state saved, reloaded and saved again is byte-identical");
+
         // A session saved before A/B existed has no slots: both start from the
         // values that were just loaded.
         MyFirstMasteringEQAudioProcessor plain;
