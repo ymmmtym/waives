@@ -101,12 +101,6 @@ namespace waives::spectrum
             return true;
         }
 
-        void reset() noexcept
-        {
-            fifo.reset();
-            std::fill (ring.begin(), ring.end(), 0.0f);
-        }
-
         /** The graph treats everything at or below this as silence. */
         static constexpr float minimumDb = -96.0f;
 

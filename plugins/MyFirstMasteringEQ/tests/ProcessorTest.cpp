@@ -564,6 +564,48 @@ int main()
                "the graph's spectrum peaks at the tone");
     }
 
+    // The host can stop calling processBlock() while the editor is open, so the
+    // graph has to drain on its own instead of freezing on the last frame.
+    {
+        MyFirstMasteringEQAudioProcessor decayProcessor;
+        decayProcessor.setPlayConfigDetails (2, 2, 48000.0, 512);
+        decayProcessor.prepareToPlay (48000.0, 512);
+
+        juce::AudioBuffer<float> tone (2, 512);
+        juce::MidiBuffer decayMidi;
+
+        for (int block = 0; block < 16; ++block)
+        {
+            fillWithSine (tone, 1000.0, 48000.0);
+            decayProcessor.processBlock (tone, decayMidi);
+        }
+
+        FrequencyResponseCurve decayCurve (decayProcessor.getValueTreeState(),
+                                           [&decayProcessor]
+                                           { return decayProcessor.getCurrentSampleRate(); });
+        decayCurve.setSpectrumSource (&decayProcessor.getSpectrumAnalyzer());
+
+        const auto loudestOf = [&decayCurve]
+        {
+            float loudest = -200.0f;
+
+            for (const auto db : decayCurve.getDisplayedSpectrum())
+                loudest = juce::jmax (loudest, db);
+
+            return loudest;
+        };
+
+        decayCurve.updateSpectrum();
+        check (loudestOf() > -20.0f, "the graph shows the tone while audio runs");
+
+        // Only timer ticks from here on: no more audio.
+        for (int tick = 0; tick < 100; ++tick)
+            decayCurve.updateSpectrum();
+
+        check (loudestOf() <= waives::spectrum::Analyzer::minimumDb,
+               "the graph drains to the floor once the audio stops");
+    }
+
     //==========================================================================
     // Frequency response of the peaking filter, measured by running a sine
     // through processBlock() and comparing RMS in / out.

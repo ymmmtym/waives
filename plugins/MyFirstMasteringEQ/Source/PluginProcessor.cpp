@@ -277,7 +277,10 @@ void MyFirstMasteringEQAudioProcessor::updateFilterCoefficients() noexcept
 
 void MyFirstMasteringEQAudioProcessor::releaseResources()
 {
-    spectrumAnalyzer.reset();
+    // The analyser is deliberately left alone: its ring belongs to the audio
+    // thread, while the editor's timer reads it from the message thread, and
+    // releaseResources() is not guaranteed to run on either. Stale samples age
+    // out of the four-frame buffer as soon as audio comes back.
 }
 
 bool MyFirstMasteringEQAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
