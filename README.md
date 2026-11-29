@@ -12,6 +12,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | バスコンプレッサー（ソフトニー / サイドチェイン HPF / パラレルミックス） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -261,6 +262,39 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 それぞれの帯域だけを動かすこと、キャビネットの帯域制限、サグでレベルが落ち込むこと、
 デフォルト・プリセットが入力レベルとほぼ同じで「温かいが汚くない」範囲に収まることを確認している。
 
+### MyFirstBusCompressor — バスコンプレッサー
+
+`plugins/MyFirstBusCompressor/`。ステレオリンクのバスコンプレッサー。マスターやドラムバスに
+挿して「まとめる」用途を想定していて、ソフトニー、サイドチェインのハイパス、パラレル用の
+MIX を持つ。
+
+信号経路:
+
+```
+入力
+  → サイドチェイン HPF（検出側だけ。20〜500 Hz）
+  → ピーク検出（dB ドメイン、アタック / リリース）
+  → ソフトニー・ゲイン計算（THRESHOLD / RATIO / KNEE）
+  → ゲイン（MAKEUP − リダクション）
+  → MIX（未圧縮の入力と混ぜる）
+  → 出力
+```
+
+- 検出は**ステレオで 1 本**。片側だけが大きいときに定位が動かない
+- アタック / リリースは dB ドメインの 1 ポール。ノブを動かしたときは係数だけ差し替え、
+  包絡はリセットしない（`setTimes()`）
+- リダクション量は `getGainReductionDb()` で読める。読むまでピークを保持するので、
+  エディタのタイマーが 1 回だけ受け取る
+- レイテンシは 0。バイパスはパラメータ / ホスト経由のどちらも 20 ms でクロスフェードする
+
+| 項目 | 内容 |
+|------|------|
+| ゲイン計算 | ソフトニーは 2 次式。`\|2(x−T)\| <= W` の範囲で 0 dB から直線に接続する（`CompressorElements.h`） |
+| 検出 | ピークフォロワ（`std::exp` の 1 ポール係数を 32 サンプル単位で再計算）。チャンネル間は最大値でリンク |
+| サイドチェイン | 検出側だけに RBJ ハイパス（Q 0.707）。音声経路は変えない |
+| スムージング | `juce::SmoothedValue`（20 ms）。`prepareToPlay()` の最後で現在値へスナップするので、開始直後から設定どおり |
+| レイテンシ | 0（オーバーサンプリングなし） |
+
 ## 環境
 
 | 項目 | 内容 |
@@ -284,7 +318,7 @@ main にマージするたびに自動で作られ、タグは `v<バージョ�
 | `<Plugin>-macos.tar.gz` | AU / VST3 / CLAP / Standalone（universal） |
 | `SHA256SUMS` | 上記のチェックサム |
 
-`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`。
+`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -505,6 +539,18 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | トーン・スタック | 独立した 4 つの biquad（ロー・シェルフ / ベル / ハイ・シェルフ / ベル）。受動回路の相互作用は近似していない |
 | キャビネット | HPF / LPF / ベルの 3 つ。常に動かしておき、ON/OFF はドライとのクロスフェードで切り替える |
 | スムージング | 20 ms。トーンは 64 サンプル単位で係数を更新 |
+
+### MyFirstBusCompressor
+
+| 項目 | 内容 |
+|------|------|
+| ゲイン計算 | ソフトニー付きの静的カーブ。ニー内は 2 次式で、境界で 0 dB と直線に連続する |
+| 検出 | dB ドメインのピークフォロワ。アタック / リリースは独立した 1 ポール係数 |
+| サイドチェイン | 検出側の入力だけに RBJ ハイパスを通す（音声経路は素通し） |
+| スムージング | スレッショルド・レシオ・ニー・メイクアップ・ミックス・バイパスは `juce::SmoothedValue`（20 ms）。アタック / リリースは係数だけ再計算 |
+| レイテンシ | 0。`processBlockBypassed()` は同じクロスフェード経路を通る |
+
+`processBlock()` 内で確保するものは無い。係数の再計算は `std::array<float,5>` の代入だけ。
 
 ## 5. テスト
 
