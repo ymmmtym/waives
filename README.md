@@ -554,11 +554,31 @@ macOS 上なら、リリースのダウンロードから配置・署名・`auva
 `scripts/verify-macos.sh` がまとめて行う:
 
 ```bash
-./scripts/verify-macos.sh                 # 最新リリースを使う
-./scripts/verify-macos.sh --tarball FILE  # 手元の tar.gz を使う
-./scripts/verify-macos.sh --au-only       # AU だけ入れる
-./scripts/verify-macos.sh --dry-run       # 何をするかだけ表示する
+./scripts/verify-macos.sh                          # 最新リリースを使う
+./scripts/verify-macos.sh --tarball FILE           # 手元の tar.gz を使う
+./scripts/verify-macos.sh --plugin MyFirstTapeMachine  # EQ 以外のプラグイン
+./scripts/verify-macos.sh --au-only                # AU だけ入れる
+./scripts/verify-macos.sh --dry-run                # 何をするかだけ表示する
 ```
+
+### 「Apple は検証できませんでした」と出たら
+
+リリースのバンドルは Apple の Developer ID で署名しておらず、notarize もしていない。
+ブラウザで落としたファイルには隔離属性（`com.apple.quarantine`）が付くので、Gatekeeper が
+起動を止める。壊れているわけではないので、次のどちらかで通す:
+
+```bash
+# 隔離属性を外す（standalone でも .component / .vst3 / .clap でも同じ）
+xattr -dr com.apple.quarantine /Applications/MyFirstTapeMachine.app
+codesign --force --deep -s - /Applications/MyFirstTapeMachine.app   # 任意
+```
+
+- macOS 15 以降: 一度起動を試したあと **システム設定 → プライバシーとセキュリティ** の
+  「このまま開く」
+- macOS 14 以前: アプリを**右クリック → 開く → 開く**
+- `./scripts/verify-macos.sh --plugin MyFirstTapeMachine` はここまで自動でやる
+- ダウンロードの健全性は `shasum -a 256 -c SHA256SUMS` で確認できる
+- 自分の Mac でビルドしたものには隔離属性が付かないので、この作業は不要
 
 Logic Pro に読み込んでからの確認項目は [docs/logic-pro-checklist.md](docs/logic-pro-checklist.md) にある。
 
@@ -578,10 +598,14 @@ tar -xzf MyFirstMasteringEQ-macos.tar.gz -C build/plugins/MyFirstMasteringEQ
 # → build/plugins/MyFirstMasteringEQ/MyFirstMasteringEQ_artefacts/Release/ に AU / VST3 / CLAP / Standalone
 ```
 
-ダウンロードした `.component` は quarantine 属性が付くので、配置前に外す:
+ダウンロードした `.component` / `.app` は quarantine 属性が付くので、配置前に外す
+（standalone はこれに加えてローカル署名が要る。詳細は上の
+「Apple は検証できませんでした」を参照）:
 
 ```bash
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/MyFirstMasteringEQ.component
+xattr -dr com.apple.quarantine /Applications/MyFirstMasteringEQ.app
+codesign --force --deep -s - /Applications/MyFirstMasteringEQ.app
 ```
 
 AU の検証は CI でも回している（`auval` と pluginval の AU ロード）。

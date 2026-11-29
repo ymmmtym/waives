@@ -5,6 +5,7 @@
 # Usage:
 #   ./scripts/verify-macos.sh                      # newest release from GitHub
 #   ./scripts/verify-macos.sh --tarball FILE       # a tarball you already have
+#   ./scripts/verify-macos.sh --plugin NAME        # MyFirstTapeMachine etc.
 #   ./scripts/verify-macos.sh --au-only            # skip VST3 / CLAP / Standalone
 #   ./scripts/verify-macos.sh --dry-run            # print the plan, change nothing
 #
@@ -25,10 +26,11 @@ KEEP=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --tarball) TARBALL="${2:?--tarball needs a path}"; shift 2 ;;
+        --plugin) PLUGIN="${2:?--plugin needs a name}"; shift 2 ;;
         --au-only) AU_ONLY=1; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         --keep) KEEP=1; shift ;;
-        -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -137,6 +139,10 @@ if [ "$AU_ONLY" -eq 0 ]; then
         run mkdir -p "$apps"
         run rm -rf "$apps/${PLUGIN}.app"
         run cp -R "$standalone" "$apps/${PLUGIN}.app"
+        # Gatekeeper refuses to launch an unsigned, quarantined app: the copy
+        # keeps the download's quarantine flag, so drop it and sign here too.
+        run xattr -dr com.apple.quarantine "$apps/${PLUGIN}.app"
+        run codesign --force --deep -s - "$apps/${PLUGIN}.app"
         step "installed the standalone app to $apps"
     fi
 fi

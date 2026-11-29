@@ -85,6 +85,37 @@ cd waives
 それでも出ないときは Logic の **環境設定 → Plug-in Manager** で
 MyFirstMasteringEQ を選び **Reset & Rescan Selection**。
 
+### 「Apple は検証できませんでした」と出たとき
+
+リリースのバンドルは **Apple の Developer ID で署名していない（notarize もしていない）**。
+ブラウザでダウンロードしたファイルには `com.apple.quarantine` が付き、Gatekeeper は
+署名のないものの起動を止める。次のどれかで通る:
+
+```bash
+# 1. 隔離属性を外す（standalone と各バンドル、パスは自分の環境に合わせる）
+xattr -dr com.apple.quarantine /Applications/MyFirstTapeMachine.app
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/MyFirstTapeMachine.component
+
+# 2. ローカル署名を付け直す（任意。付けると読み込みが安定する）
+codesign --force --deep -s - /Applications/MyFirstTapeMachine.app
+
+# 3. ダイアログを消す（macOS 15 以降）
+#    システム設定 → プライバシーとセキュリティ → 「このまま開く」
+#    macOS 14 以前: アプリを右クリック → 開く → 開く
+```
+
+`./scripts/verify-macos.sh --plugin MyFirstTapeMachine` を使うと、この隔離属性の解除と
+ローカル署名まで自動でやってくれる（AU / VST3 / CLAP / standalone のすべて）。
+
+ダウンロードが壊れていないかは、リリースの `SHA256SUMS` と突き合わせて確かめる:
+
+```bash
+shasum -a 256 -c SHA256SUMS        # MyFirstTapeMachine-macos.tar.gz の行だけ出る
+```
+
+**すぐに試したいだけなら、ソースから自分でビルドするのが最短**。自分のビルドには
+隔離属性が付かないので、Gatekeeper は何も言わない（README の「macOS で AU をビルドする」）。
+
 ## 3. 音が変わる
 
 1. テスト音源（ループでも可）を再生する
