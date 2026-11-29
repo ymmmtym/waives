@@ -1,0 +1,11 @@
+# CodeRabbit の設定。公開リポジトリは自動レビューが既定で止められているので、
+# レビューを頼まれたときに何を見るかをここで決めておく。
+reviews:
+  auto_review:
+    enabled: true
+    # 既定ではデフォルトブランチ宛の PR しか見ない。#42 の上に #43 を積むような
+    # フィーチャーブランチ宛の PR もレビュー対象にする。
+    base_branches:
+      - "feat/.*"
+    # push のたびに見直す（既定どおり）。
+    auto_incremental_review: true
