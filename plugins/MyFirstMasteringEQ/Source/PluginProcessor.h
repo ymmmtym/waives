@@ -90,6 +90,16 @@ public:
     void setSoloBand (int band) noexcept;
     int getSoloBand() const noexcept { return soloBand.load (std::memory_order_relaxed); }
 
+    /** A/B compare. Each slot holds a snapshot of every parameter; the active
+        slot is whatever the parameters currently hold. Switching stores the live
+        values into the outgoing slot and recalls the incoming one, so the two
+        settings can be compared without losing either. Message thread only: the
+        audio thread just keeps reading the parameter atomics. */
+    int  getActiveAbSlot() const noexcept { return activeAbSlot.load (std::memory_order_relaxed); }
+    void setActiveAbSlot (int slot);
+    /** Copies the live values into the other slot, the usual "match B to A". */
+    void copyActiveAbSlotToOther();
+
     //==========================================================================
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return apvts; }
 
@@ -150,6 +160,15 @@ private:
     };
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    /** The parameter children of `state`, without any A/B wrapper it may carry,
+        so a snapshot never contains a copy of an older snapshot. */
+    static juce::ValueTree extractParameters (const juce::ValueTree& state);
+
+    // Both of these expect abLock to be held.
+    void storeActiveAbSnapshot();
+    void recallAbSnapshot (int slot);
+
     /** 1 when the band should be heard, 0 when it is bypassed or muted by a solo. */
     float bandMixTarget (int band) const noexcept;
     void updateFilterCoefficients() noexcept;
@@ -173,6 +192,11 @@ private:
     juce::AudioBuffer<float> dryBuffer;
 
     std::atomic<int>    currentProgram { 0 };
+
+    // Guarded by abLock: the editor and the host's state calls both touch them.
+    juce::CriticalSection abLock;
+    std::array<juce::ValueTree, 2> abSnapshots;
+    std::atomic<int>    activeAbSlot { 0 };
 
     std::atomic<double> currentSampleRate { 0.0 };
     std::atomic<int>    currentBlockSize  { 0 };

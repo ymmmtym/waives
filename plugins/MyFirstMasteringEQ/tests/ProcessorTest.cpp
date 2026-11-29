@@ -354,6 +354,93 @@ int main()
     check (buffersMatch (restoredBuffer, reference), "restored instance is transparent at 0 dB");
 
     //==========================================================================
+    // A/B compare: each slot holds a full snapshot, switching recalls it, and
+    // both slots plus the active one survive a session round trip.
+    {
+        MyFirstMasteringEQAudioProcessor abProcessor;
+        auto& abState = abProcessor.getValueTreeState();
+
+        check (abProcessor.getActiveAbSlot() == 0, "a new instance starts on slot A");
+
+        setParameterValue (abProcessor, ParamIDs::gain[0], 6.0f);
+
+        abProcessor.setActiveAbSlot (1);
+        check (abProcessor.getActiveAbSlot() == 1, "switching moves to slot B");
+        check (std::abs (abState.getRawParameterValue (ParamIDs::gain[0])->load()) < 1.0e-3f,
+               "slot B starts as a copy of the untouched slot A, not of the live edit");
+
+        setParameterValue (abProcessor, ParamIDs::gain[0], -4.0f);
+        setParameterValue (abProcessor, ParamIDs::frequency[0], 400.0f);
+
+        abProcessor.setActiveAbSlot (0);
+        check (std::abs (abState.getRawParameterValue (ParamIDs::gain[0])->load() - 6.0f) < 1.0e-3f,
+               "switching back to A restores A's gain");
+        check (std::abs (abState.getRawParameterValue (ParamIDs::frequency[0])->load() - 1000.0f) < 1.0f,
+               "switching back to A restores A's frequency");
+
+        abProcessor.setActiveAbSlot (1);
+        check (std::abs (abState.getRawParameterValue (ParamIDs::gain[0])->load() + 4.0f) < 1.0e-3f,
+               "B keeps the edits made while it was active");
+        check (std::abs (abState.getRawParameterValue (ParamIDs::frequency[0])->load() - 400.0f) < 1.0f,
+               "B keeps its own frequency");
+
+        // COPY makes the other slot match the one being heard.
+        abProcessor.setActiveAbSlot (0);
+        setParameterValue (abProcessor, ParamIDs::gain[0], 2.5f);
+        abProcessor.copyActiveAbSlotToOther();
+
+        abProcessor.setActiveAbSlot (1);
+        check (std::abs (abState.getRawParameterValue (ParamIDs::gain[0])->load() - 2.5f) < 1.0e-3f,
+               "COPY writes the live values into the other slot");
+
+        // Leave the slots different again so the round trip has something to prove.
+        setParameterValue (abProcessor, ParamIDs::gain[0], -7.0f);
+        abProcessor.setActiveAbSlot (0);
+
+        juce::MemoryBlock abBlock;
+        abProcessor.getStateInformation (abBlock);
+
+        MyFirstMasteringEQAudioProcessor abRestored;
+        abRestored.setStateInformation (abBlock.getData(), (int) abBlock.getSize());
+        auto& restoredAbState = abRestored.getValueTreeState();
+
+        check (abRestored.getActiveAbSlot() == 0, "the session remembers the active slot");
+        check (std::abs (restoredAbState.getRawParameterValue (ParamIDs::gain[0])->load() - 2.5f) < 1.0e-3f,
+               "the session restores the active slot's values");
+
+        abRestored.setActiveAbSlot (1);
+        check (std::abs (restoredAbState.getRawParameterValue (ParamIDs::gain[0])->load() + 7.0f) < 1.0e-3f,
+               "the inactive slot survives the session round trip");
+
+        // The wrappers must not end up nested inside the parameters, which would
+        // grow the session file on every save.
+        juce::MemoryBlock secondBlock;
+        abRestored.getStateInformation (secondBlock);
+
+        MyFirstMasteringEQAudioProcessor twiceRestored;
+        twiceRestored.setStateInformation (secondBlock.getData(), (int) secondBlock.getSize());
+        check (twiceRestored.getValueTreeState().state.getNumChildren() == 4 * ParamIDs::numBands + 1,
+               "saving twice keeps the parameter list flat");
+
+        // A session saved before A/B existed has no slots: both start from the
+        // values that were just loaded.
+        MyFirstMasteringEQAudioProcessor plain;
+        setParameterValue (plain, ParamIDs::gain[0], 3.0f);
+
+        juce::MemoryBlock legacyAbBlock;
+        juce::AudioProcessor::copyXmlToBinary (*plain.getValueTreeState().copyState().createXml(),
+                                               legacyAbBlock);
+
+        MyFirstMasteringEQAudioProcessor legacyAb;
+        legacyAb.setStateInformation (legacyAbBlock.getData(), (int) legacyAbBlock.getSize());
+        legacyAb.setActiveAbSlot (1);
+
+        check (std::abs (legacyAb.getValueTreeState().getRawParameterValue (ParamIDs::gain[0])->load() - 3.0f)
+                   < 1.0e-3f,
+               "an older session seeds both slots from its own values");
+    }
+
+    //==========================================================================
     // Frequency response of the peaking filter, measured by running a sine
     // through processBlock() and comparing RMS in / out.
     const auto boostDb = measureGainDb (processor, 48000.0, 1000.0f, 12.0f, 1.0f, 1000.0);
@@ -957,10 +1044,45 @@ int main()
             auto* frequencySlider = dynamic_cast<juce::Slider*> (editor->findChildWithID ("frequencySlider"));
             auto* gainSlider = dynamic_cast<juce::Slider*> (editor->findChildWithID ("gainSlider"));
             auto* band3Button = dynamic_cast<juce::Button*> (editor->findChildWithID ("band3"));
+            auto* abAButton = dynamic_cast<juce::Button*> (editor->findChildWithID ("abAButton"));
+            auto* abBButton = dynamic_cast<juce::Button*> (editor->findChildWithID ("abBButton"));
+            auto* abCopyButton = dynamic_cast<juce::Button*> (editor->findChildWithID ("abCopyButton"));
 
             check (curve != nullptr && frequencySlider != nullptr
                        && gainSlider != nullptr && band3Button != nullptr,
                    "the graph, the knobs and the band buttons are there");
+            check (abAButton != nullptr && abBButton != nullptr && abCopyButton != nullptr,
+                   "the A/B buttons are there");
+
+            if (abAButton != nullptr && abBButton != nullptr && abCopyButton != nullptr)
+            {
+                const auto minimum = editor->getBounds();
+                const auto inside = [&minimum] (const juce::Component& component)
+                {
+                    return minimum.contains (component.getBounds());
+                };
+
+                check (inside (*abAButton) && inside (*abBButton) && inside (*abCopyButton),
+                       "the A/B buttons fit inside the editor at its smallest size");
+                check (abAButton->getBounds().getRight() <= abBButton->getBounds().getX()
+                           && abBButton->getBounds().getRight() <= abCopyButton->getBounds().getX(),
+                       "the A/B buttons do not overlap");
+
+                check (abAButton->getToggleState() && ! abBButton->getToggleState(),
+                       "slot A is shown as active at start");
+
+                abBButton->setToggleState (true, juce::sendNotificationSync);
+
+                check (editorProcessor.getActiveAbSlot() == 1, "clicking B switches the active slot");
+                check (abBButton->getToggleState() && ! abAButton->getToggleState(),
+                       "the A/B buttons follow the switch");
+
+                abCopyButton->setToggleState (true, juce::sendNotificationSync);
+                check (editorProcessor.getActiveAbSlot() == 1, "COPY leaves the active slot alone");
+
+                abAButton->setToggleState (true, juce::sendNotificationSync);
+                check (editorProcessor.getActiveAbSlot() == 0, "clicking A switches back");
+            }
 
             auto* constrainer = editor->getConstrainer();
             check (constrainer != nullptr

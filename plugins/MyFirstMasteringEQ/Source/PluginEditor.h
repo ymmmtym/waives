@@ -33,6 +33,8 @@ private:
     void attachKnobsToBand (int band);
     void updateBandButtons();
     void setSolo (bool shouldSolo);
+    void setAbSlot (int slot);
+    void updateAbButtons();
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
@@ -58,6 +60,9 @@ private:
     std::array<std::unique_ptr<juce::TextButton>, waives::peak::maxBands> bandButtons;
     juce::TextButton soloButton;
     juce::TextButton bandBypassButton;
+    juce::TextButton abAButton;
+    juce::TextButton abBButton;
+    juce::TextButton abCopyButton;
     juce::ComboBox presetBox;
     juce::ToggleButton bypassButton;
 
