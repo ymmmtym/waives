@@ -12,6 +12,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | バスコンプレッサー（ソフトニー / サイドチェイン HPF / パラレルミックス） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -261,6 +262,63 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 それぞれの帯域だけを動かすこと、キャビネットの帯域制限、サグでレベルが落ち込むこと、
 デフォルト・プリセットが入力レベルとほぼ同じで「温かいが汚くない」範囲に収まることを確認している。
 
+### MyFirstBusCompressor — バスコンプレッサー
+
+`plugins/MyFirstBusCompressor/`。マスター / バス用のコンプレッサー。ステレオリンクした
+ピーク検波、ソフトニー、サイドチェインのハイパス、パラレルミックスを持つ。
+
+信号経路:
+
+```
+入力
+  → 検波（L + R のモノ和 → サイドチェイン HPF → ピーク → dB）
+  → ゲイン計算（ソフトニー / レシオ）
+  → アタック / リリースのスムージング（dB 領域）
+  → メイクアップ
+  → MIX（ドライと混ぜる）
+  → 出力
+```
+
+- **ステレオリンク**。検波は L + R のモノ和で行い、両チャンネルに同じゲインを掛ける。
+  片側だけが大きいときに定位が動かない
+- **ソフトニー**はしきい値の前後 `knee / 2` dB を 2 次式でつなぐ。両端で直線区間と
+  微分まで連続なので、しきい値をまたぐ音でゲインが跳ねない
+- ゲインリダクションは **dB 領域で 1 ポール**のスムージング。目標値より下（＝より圧縮）へ
+  動くときはアタック、戻るときはリリースの係数を使う
+- **サイドチェイン HPF** は検波だけに掛かり、音声は通さない。ベースでバス全体が
+  ポンピングするのを防ぐ
+- レイテンシは 0。`processBlock()` はサンプルごとに完結し、バッファも確保しない
+- MIX と BYPASS は同じクロスフェード（20 ms）を使う。0 % と BYPASS は入力のビット一致素通し
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | スケール | 説明 |
+|--------|-----|------|-----------|----------|------|
+| Threshold | `threshold` | -60 – 0 dB | -18 dB | 線形 | 圧縮が始まるレベル |
+| Ratio | `ratio` | 1 – 20 : 1 | 4 : 1 | 対数 | しきい値上の圧縮量。1:1 で素通し |
+| Attack | `attack` | 0.1 – 200 ms | 10 ms | 対数 | ゲインリダクションが付く速さ |
+| Release | `release` | 10 – 2000 ms | 150 ms | 対数 | 戻る速さ |
+| Knee | `knee` | 0 – 24 dB | 6 dB | 線形 | 0 dB でハードニー |
+| Sidechain HPF | `sidechain` | 20 – 500 Hz | 80 Hz | 対数 | 検波に入るハイパス |
+| Makeup | `makeup` | -12 – +24 dB | 0 dB | 線形 | 圧縮後のゲイン |
+| Mix | `mix` | 0 – 100 % | 100 % | 線形 | ドライとのミックス |
+| Bypass | `bypass` | off / on | off | 2 値 | 20 ms クロスフェード付きの素通し |
+
+#### プリセット
+
+| # | 名前 | Threshold | Ratio | Attack / Release | Knee | 用途 |
+|---|------|-----------|-------|------------------|------|------|
+| 1 | Default | -18 dB | 4:1 | 10 / 150 ms | 6 dB | 汎用 |
+| 2 | Glue bus | -22 dB | 2:1 | 30 / 300 ms | 10 dB | マスターバスの薄い接着 |
+| 3 | Drum punch | -20 dB | 4:1 | 3 / 90 ms | 4 dB | ドラムバス |
+| 4 | Vocal level | -26 dB | 3:1 | 8 / 180 ms | 8 dB | ボーカルのレベル揃え |
+| 5 | Parallel crush | -30 dB | 10:1 | 1 / 60 ms | 2 dB | MIX 45 % で潰す |
+
+ヘッドレステストは、しきい値未満がビット一致で素通しされること、4:1 / 18 dB オーバーで
+約 13.5 dB 下がること、レシオとニーの効き方、アタックとリリースの時定数、サイドチェイン
+HPF が低域を検波から外すこと、ステレオリンクで両チャンネルのゲインが一致すること、
+MIX 0 % と BYPASS がビット一致で素通しされることを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -284,7 +342,7 @@ main にマージするたびに自動で作られ、タグは `v<バージョ�
 | `<Plugin>-macos.tar.gz` | AU / VST3 / CLAP / Standalone（universal） |
 | `SHA256SUMS` | 上記のチェックサム |
 
-`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`。
+`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -505,6 +563,18 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | トーン・スタック | 独立した 4 つの biquad（ロー・シェルフ / ベル / ハイ・シェルフ / ベル）。受動回路の相互作用は近似していない |
 | キャビネット | HPF / LPF / ベルの 3 つ。常に動かしておき、ON/OFF はドライとのクロスフェードで切り替える |
 | スムージング | 20 ms。トーンは 64 サンプル単位で係数を更新 |
+
+### MyFirstBusCompressor
+
+| 項目 | 内容 |
+|------|------|
+| 検波 | L + R のモノ和をサイドチェイン HPF（`WaivesDsp.h` の RBJ ハイパス、Q 0.707）に通し、`max(|L|,|R|)` ではなく和の絶対値をピークとして使う。両チャンネルで 1 つのゲインを共有する |
+| ゲイン計算 | しきい値からの超過分 `overshoot` に対し、`knee / 2` dB を境に 2 次式と直線をつなぐ。`slope = 1 / ratio - 1` |
+| スムージング | ゲインリダクション（dB）を 1 ポールで追従。`exp(-1 / (時間[s] × サンプルレート))` をアタック / リリースそれぞれ用意し、目標が今より大きい（＝より圧縮）ときはアタック側を使う |
+| ゲイン | `exp((makeup - reduction) × ln10 / 20)` を 1 サンプル 1 回。`pow()` を 2 回呼ばない |
+| MIX / BYPASS | 20 ms の `juce::SmoothedValue`。0 % と BYPASS は `wet = 0` になり、入力がそのまま出る |
+| メーター | ブロック内の最大ゲインリダクション（dB）を atomic に書き、エディタのタイマーが減衰を付けて描く |
+| レイテンシ | 0（`setLatencySamples()` を呼ばない）。`processBlock()` 内で確保・ロック・`std::function` 呼び出しは無い |
 
 ## 5. テスト
 
