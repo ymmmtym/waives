@@ -177,8 +177,15 @@ waives::test::check (condition, "what the check proves");   // 1 行出力、失
 - マージは squash。タイトルは `... (#N)` の形（既存の履歴に合わせる）。
 - バージョンを上げたい PR で `VERSION` を書き換える。main への push で
   `release.yml` が `v<VERSION>-<sha7>` のタグと Release を作る。
-- CodeRabbit は **base が main でない PR を自動レビューしない**。スタックした PR は
-  `@coderabbitai review` とコメントして手動で走らせる。
+- CodeRabbit は **base が main でない PR を自動レビューしない**（draft PR も見ない）。
+  スタックした PR や draft は `@coderabbitai review` とコメントして手動で走らせる。
+- リリースの macOS バンドルは **ad-hoc 署名のみ**（Developer ID も notarize も無し）。
+  ダウンロードしたものは Gatekeeper に止められるので、`scripts/verify-macos.sh` が
+  AU / VST3 / CLAP / standalone の 4 つすべてに `xattr -dr com.apple.quarantine` と
+  `codesign --force --deep -s -` を掛ける。手で開く場合の手順は README と
+  `docs/logic-pro-checklist.md` にある。
+  Developer ID 署名 + notarize を入れるなら Apple Developer Program の証明書と
+  `notarytool` の資格情報をリポジトリの Secret に置く必要がある（未実施）。
 
 ---
 
@@ -194,3 +201,4 @@ waives::test::check (condition, "what the check proves");   // 1 行出力、失
 | エディタを閉じた直後に落ちる | 非同期コールバックが `this` を捕まえていた | `Component::SafePointer` |
 | プリセットを選び直せない | `ComboBox` が既選択項目のクリックを報告しない | `TextButton` + `PopupMenu` |
 | CI の AU 検証がたまに落ちる | `AudioComponentRegistrar` が古い登録を持っている | registrar を再起動してリトライ（workflow が実施） |
+| 「Apple は検証できませんでした」でアプリが開かない | 未署名 + ダウンロードの隔離属性 | `xattr -dr com.apple.quarantine` → `codesign -s -`（スクリプトが実施） |
