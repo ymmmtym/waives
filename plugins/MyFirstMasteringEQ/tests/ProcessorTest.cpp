@@ -465,7 +465,6 @@ int main()
     // told about the delay the resamplers add.
     {
         MyFirstMasteringEQAudioProcessor osProcessor;
-        auto& osState = osProcessor.getValueTreeState();
 
         check (osProcessor.getOversamplingFactor() == 1, "oversampling starts at 1x");
         check (osProcessor.getLatencySamples() == 0, "1x adds no latency");
