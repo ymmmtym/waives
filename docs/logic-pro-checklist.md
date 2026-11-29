@@ -104,13 +104,14 @@ codesign --force --deep -s - /Applications/MyFirstTapeMachine.app
 #    macOS 14 以前: アプリを右クリック → 開く → 開く
 ```
 
-`./scripts/verify-macos.sh --plugin MyFirstTapeMachine` を使うと、この隔離属性の解除と
-ローカル署名まで自動でやってくれる（AU / VST3 / CLAP / standalone のすべて）。
+`./scripts/verify-macos.sh --plugin MyFirstTapeMachine` を使うと、AU / VST3 / CLAP /
+standalone の 4 つすべてで隔離属性を外し、ローカル署名まで付けてくれる。
 
 ダウンロードが壊れていないかは、リリースの `SHA256SUMS` と突き合わせて確かめる:
 
 ```bash
-shasum -a 256 -c SHA256SUMS        # MyFirstTapeMachine-macos.tar.gz の行だけ出る
+# 落としたアーカイブの行だけを取り出してから照合する（SHA256SUMS は全プラグインぶんを持つ）
+grep ' MyFirstTapeMachine-macos.tar.gz$' SHA256SUMS | shasum -a 256 -c -
 ```
 
 **すぐに試したいだけなら、ソースから自分でビルドするのが最短**。自分のビルドには

@@ -128,6 +128,7 @@ if [ "$AU_ONLY" -eq 0 ]; then
         run rm -rf "$dest"
         run cp -R "$RELEASE/$src" "$dest"
         run xattr -dr com.apple.quarantine "$dest"
+        run codesign --force --deep -s - "$dest"
         step "installed $kind bundle"
     done
 

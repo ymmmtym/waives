@@ -577,7 +577,12 @@ codesign --force --deep -s - /Applications/MyFirstTapeMachine.app   # 任意
   「このまま開く」
 - macOS 14 以前: アプリを**右クリック → 開く → 開く**
 - `./scripts/verify-macos.sh --plugin MyFirstTapeMachine` はここまで自動でやる
-- ダウンロードの健全性は `shasum -a 256 -c SHA256SUMS` で確認できる
+- ダウンロードの健全性は次のコマンドで確認できる（`SHA256SUMS` は全プラグインぶんを持つので、
+  落としたアーカイブの行だけを取り出してから照合する）:
+
+  ```bash
+  grep ' MyFirstTapeMachine-macos.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+  ```
 - 自分の Mac でビルドしたものには隔離属性が付かないので、この作業は不要
 
 Logic Pro に読み込んでからの確認項目は [docs/logic-pro-checklist.md](docs/logic-pro-checklist.md) にある。

@@ -181,8 +181,9 @@ waives::test::check (condition, "what the check proves");   // 1 行出力、失
   スタックした PR や draft は `@coderabbitai review` とコメントして手動で走らせる。
 - リリースの macOS バンドルは **ad-hoc 署名のみ**（Developer ID も notarize も無し）。
   ダウンロードしたものは Gatekeeper に止められるので、`scripts/verify-macos.sh` が
-  `xattr -dr com.apple.quarantine` と `codesign -s -` を AU / VST3 / CLAP / standalone に
-  掛ける。手で開く場合の手順は README と `docs/logic-pro-checklist.md` にある。
+  AU / VST3 / CLAP / standalone の 4 つすべてに `xattr -dr com.apple.quarantine` と
+  `codesign --force --deep -s -` を掛ける。手で開く場合の手順は README と
+  `docs/logic-pro-checklist.md` にある。
   Developer ID 署名 + notarize を入れるなら Apple Developer Program の証明書と
   `notarytool` の資格情報をリポジトリの Secret に置く必要がある（未実施）。
 
