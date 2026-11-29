@@ -139,6 +139,40 @@ MyFirstMasteringEQAudioProcessorEditor::MyFirstMasteringEQAudioProcessorEditor (
     };
     addAndMakeVisible (presetBox);
 
+    // A/B compare: A and B each hold a snapshot of every parameter, and COPY
+    // makes the other slot match the one being heard.
+    const auto configureCompareButton = [this] (juce::TextButton& button,
+                                                const juce::String& text,
+                                                const juce::String& componentID,
+                                                const juce::String& tooltip)
+    {
+        button.setComponentID (componentID);
+        button.setButtonText (text);
+        button.setTooltip (tooltip);
+        button.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+        button.setColour (juce::TextButton::buttonOnColourId, accent);
+        button.setColour (juce::TextButton::textColourOffId, textSecondary);
+        button.setColour (juce::TextButton::textColourOnId, backgroundTop);
+        addAndMakeVisible (button);
+    };
+
+    configureCompareButton (abAButton, "A", "abAButton",
+                            "Recall slot A. The settings you were hearing are kept in the other slot.");
+    configureCompareButton (abBButton, "B", "abBButton",
+                            "Recall slot B. The settings you were hearing are kept in the other slot.");
+    configureCompareButton (abCopyButton, "COPY", "abCopyButton",
+                            "Copy the settings being heard into the other slot.");
+
+    abAButton.setClickingTogglesState (true);
+    abBButton.setClickingTogglesState (true);
+    abAButton.setRadioGroupId (0x6162);   // "ab"
+    abBButton.setRadioGroupId (0x6162);
+    abAButton.onClick = [this] { setAbSlot (0); };
+    abBButton.onClick = [this] { setAbSlot (1); };
+    abCopyButton.onClick = [this] { processorRef.copyActiveAbSlotToOther(); };
+
+    updateAbButtons();
+
     bypassButton.setButtonText ("BYPASS");
     bypassButton.setColour (juce::ToggleButton::textColourId, textSecondary);
     bypassButton.setColour (juce::ToggleButton::tickColourId, accent);
@@ -234,6 +268,20 @@ void MyFirstMasteringEQAudioProcessorEditor::setSolo (bool shouldSolo)
     soloButton.setToggleState (shouldSolo, juce::dontSendNotification);
 }
 
+void MyFirstMasteringEQAudioProcessorEditor::setAbSlot (int slot)
+{
+    processorRef.setActiveAbSlot (slot);
+    updateAbButtons();
+}
+
+void MyFirstMasteringEQAudioProcessorEditor::updateAbButtons()
+{
+    const auto active = processorRef.getActiveAbSlot();
+
+    abAButton.setToggleState (active == 0, juce::dontSendNotification);
+    abBButton.setToggleState (active == 1, juce::dontSendNotification);
+}
+
 void MyFirstMasteringEQAudioProcessorEditor::updateBandButtons()
 {
     for (int band = 0; band < ParamIDs::numBands; ++band)
@@ -265,6 +313,9 @@ void MyFirstMasteringEQAudioProcessorEditor::configureKnob (juce::Slider& slider
 void MyFirstMasteringEQAudioProcessorEditor::timerCallback()
 {
     updateInfoLabel();
+
+    // A session load can move the active slot behind the editor's back.
+    updateAbButtons();
 
     // The host can change the program behind the editor's back (automation,
     // session load), so the box follows the processor instead of only the click.
@@ -334,6 +385,17 @@ void MyFirstMasteringEQAudioProcessorEditor::resized()
     soloButton.setBounds (bandRow.removeFromLeft (56).reduced (1));
     bandRow.removeFromLeft (4);
     bandBypassButton.setBounds (bandRow.removeFromLeft (80).reduced (1));
+
+    area.removeFromTop (6);
+
+    // A/B compare sits on its own line so the eight band buttons keep the width
+    // they were designed for.
+    auto compareRow = area.removeFromTop (22);
+    abAButton.setBounds (compareRow.removeFromLeft (30).reduced (1));
+    compareRow.removeFromLeft (2);
+    abBButton.setBounds (compareRow.removeFromLeft (30).reduced (1));
+    compareRow.removeFromLeft (6);
+    abCopyButton.setBounds (compareRow.removeFromLeft (54).reduced (1));
 
     area.removeFromTop (8);
 

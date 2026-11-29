@@ -118,6 +118,13 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
 
 ### パラメータ
 
+- A/B 比較（`MyFirstMasteringEQ`）は APVTS の外側で持つ: スナップショットは
+  `apvts.copyState()` のパラメータ子ノードで、`AB_A` / `AB_B` というラッパーに入れて
+  セッションへ保存する。**APVTS の子ノードの `value` は実値**（6.0 dB、1000 Hz）で、
+  `setValueNotifyingHost()` に渡すには `convertTo0to1()` が要る。ラッパーを
+  `apvts.replaceState()` に渡すと次の保存で入れ子になるので、保存前に
+  `id` を持つ子だけを取り出す（`extractParameters()`）。
+
 - `AudioProcessorValueTreeState` を使い、`getRawParameterValue()` の
   `std::atomic<float>*` をキャッシュして毎ブロック `load()` する。
 - **パラメータ ID は保存済みセッションと automation の互換そのもの。** 既存 ID を

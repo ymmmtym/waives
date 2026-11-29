@@ -162,6 +162,10 @@ MyFirstMasteringEQAudioProcessor::MyFirstMasteringEQAudioProcessor()
         bands[index].qParameter         = apvts.getRawParameterValue (ParamIDs::q[index]);
         bands[index].bypassParameter    = apvts.getRawParameterValue (ParamIDs::bandBypass[index]);
     }
+
+    // B starts as a copy of A, so the first switch does not land on an empty slot.
+    storeActiveAbSnapshot();
+    abSnapshots[1] = abSnapshots[0].createCopy();
 }
 
 MyFirstMasteringEQAudioProcessor::~MyFirstMasteringEQAudioProcessor() = default;
@@ -442,6 +446,77 @@ void MyFirstMasteringEQAudioProcessor::processWet (juce::AudioBuffer<float>& buf
 }
 
 //==============================================================================
+juce::ValueTree MyFirstMasteringEQAudioProcessor::extractParameters (const juce::ValueTree& state)
+{
+    juce::ValueTree parameters (state.getType());
+
+    for (int i = 0; i < state.getNumChildren(); ++i)
+    {
+        const auto child = state.getChild (i);
+
+        // Parameter children are the ones that carry an id; anything else is a
+        // wrapper this class added for the session file.
+        if (child.hasProperty ("id"))
+            parameters.appendChild (child.createCopy(), nullptr);
+    }
+
+    return parameters;
+}
+
+void MyFirstMasteringEQAudioProcessor::storeActiveAbSnapshot()
+{
+    auto snapshot = extractParameters (apvts.copyState());
+
+    // The preset name the host shows belongs to the sound, so it travels with it.
+    snapshot.setProperty ("programIndex", getCurrentProgram(), nullptr);
+
+    abSnapshots[(size_t) getActiveAbSlot()] = snapshot;
+}
+
+void MyFirstMasteringEQAudioProcessor::recallAbSnapshot (int slot)
+{
+    const auto& snapshot = abSnapshots[(size_t) slot];
+
+    if (! snapshot.isValid())
+        return;
+
+    // The tree holds each parameter's real value (6.0 dB, 1000 Hz), while the
+    // host API speaks normalised ones.
+    for (int i = 0; i < snapshot.getNumChildren(); ++i)
+    {
+        const auto child = snapshot.getChild (i);
+        auto* parameter = apvts.getParameter (child["id"].toString());
+
+        if (parameter != nullptr)
+            parameter->setValueNotifyingHost (
+                parameter->convertTo0to1 ((float) (double) child["value"]));
+    }
+
+    const auto program = (int) snapshot.getProperty ("programIndex", 0);
+    currentProgram.store (juce::jlimit (0, numFactoryPresets - 1, program), std::memory_order_relaxed);
+}
+
+void MyFirstMasteringEQAudioProcessor::setActiveAbSlot (int slot)
+{
+    if (! juce::isPositiveAndBelow (slot, 2) || slot == getActiveAbSlot())
+        return;
+
+    const juce::ScopedLock lock (abLock);
+
+    storeActiveAbSnapshot();
+    activeAbSlot.store (slot, std::memory_order_relaxed);
+    recallAbSnapshot (slot);
+}
+
+void MyFirstMasteringEQAudioProcessor::copyActiveAbSlotToOther()
+{
+    const juce::ScopedLock lock (abLock);
+
+    storeActiveAbSnapshot();
+    abSnapshots[(size_t) (1 - getActiveAbSlot())] = abSnapshots[(size_t) getActiveAbSlot()].createCopy();
+}
+
+//==============================================================================
 juce::AudioProcessorEditor* MyFirstMasteringEQAudioProcessor::createEditor()
 {
     return new MyFirstMasteringEQAudioProcessorEditor (*this);
@@ -546,11 +621,29 @@ void MyFirstMasteringEQAudioProcessor::changeProgramName (int index, const juce:
 //==============================================================================
 void MyFirstMasteringEQAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
+    juce::ValueTree state;
 
-    // The parameters carry the sound; the index only restores which preset name
-    // the host and the editor show.
-    state.setProperty ("programIndex", getCurrentProgram(), nullptr);
+    {
+        const juce::ScopedLock lock (abLock);
+
+        storeActiveAbSnapshot();
+
+        // Parameters only: the tree the host last restored may still carry the
+        // A/B wrappers, and copying them forward would nest a copy each save.
+        state = extractParameters (apvts.copyState());
+
+        // The parameters carry the sound; the index only restores which preset
+        // name the host and the editor show.
+        state.setProperty ("programIndex", getCurrentProgram(), nullptr);
+        state.setProperty ("abSlot", getActiveAbSlot(), nullptr);
+
+        for (int slot = 0; slot < 2; ++slot)
+        {
+            juce::ValueTree wrapper (slot == 0 ? "AB_A" : "AB_B");
+            wrapper.appendChild (abSnapshots[(size_t) slot].createCopy(), nullptr);
+            state.appendChild (wrapper, nullptr);
+        }
+    }
 
     const std::unique_ptr<juce::XmlElement> xml (state.createXml());
 
@@ -566,11 +659,49 @@ void MyFirstMasteringEQAudioProcessor::setStateInformation (const void* data, in
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return;
 
-    apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    const auto loaded = juce::ValueTree::fromXml (*xml);
 
-    const auto index = (int) apvts.state.getProperty ("programIndex", 0);
+    apvts.replaceState (extractParameters (loaded));
+
+    const auto index = (int) loaded.getProperty ("programIndex", 0);
     currentProgram.store (juce::jlimit (0, numFactoryPresets - 1, index),
                           std::memory_order_relaxed);
+
+    const juce::ScopedLock lock (abLock);
+
+    for (int slot = 0; slot < 2; ++slot)
+    {
+        const auto wrapper = loaded.getChildWithName (slot == 0 ? "AB_A" : "AB_B");
+        const auto stored = wrapper.getNumChildren() > 0 ? wrapper.getChild (0) : juce::ValueTree();
+
+        if (! stored.isValid())
+        {
+            abSnapshots[(size_t) slot] = juce::ValueTree();
+            continue;
+        }
+
+        // The preset name travels with the slot, and dropping it here would make
+        // the next save differ from the one just loaded.
+        abSnapshots[(size_t) slot] = extractParameters (stored);
+        abSnapshots[(size_t) slot].setProperty ("programIndex",
+                                                stored.getProperty ("programIndex", index), nullptr);
+    }
+
+    activeAbSlot.store (juce::jlimit (0, 1, (int) loaded.getProperty ("abSlot", 0)),
+                        std::memory_order_relaxed);
+
+    // A session saved before A/B existed has no slots: both start from what was
+    // just loaded, so the first switch cannot silently wipe the sound.
+    for (auto& snapshot : abSnapshots)
+        if (! snapshot.isValid())
+        {
+            storeActiveAbSnapshot();
+            break;
+        }
+
+    for (auto& snapshot : abSnapshots)
+        if (! snapshot.isValid())
+            snapshot = abSnapshots[(size_t) getActiveAbSlot()].createCopy();
 }
 
 //==============================================================================
