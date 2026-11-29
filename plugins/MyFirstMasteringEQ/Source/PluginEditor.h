@@ -63,6 +63,8 @@ private:
     juce::TextButton abAButton;
     juce::TextButton abBButton;
     juce::TextButton abCopyButton;
+    juce::Label oversamplingLabel;
+    juce::ComboBox oversamplingBox;
     juce::ComboBox presetBox;
     juce::ToggleButton bypassButton;
 
@@ -74,6 +76,7 @@ private:
     std::unique_ptr<SliderAttachment> qAttachment;
     std::unique_ptr<ButtonAttachment> bypassAttachment;
     std::unique_ptr<ButtonAttachment> bandBypassAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> oversamplingAttachment;
 
     // -1 until the constructor picks band 1, so selectBand() always runs once.
     int selectedBand = -1;

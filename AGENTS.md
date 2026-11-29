@@ -118,6 +118,13 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
 
 ### パラメータ
 
+- オーバーサンプリング（`MyFirstMasteringEQ`）は `juce::dsp::Oversampling` を 2x と 4x の
+  2 つ持ち、`prepareToPlay()` で両方 `initProcessing()` する。**切り替え時に確保が起きない**
+  ようにするためで、`applyOversamplingFactor()` は音声スレッドから呼ばれる。
+  係数は `processingSampleRate`（= セッションのレート × 倍率）で計算し、スムージングは
+  `retuneSmoothing()` で実時間の長さに直す。切り替えは「ドライへ 10 ms フェード →
+  切り替え → 戻す」で、`switchingOversampling` の間は Bypass が wet ターゲットを触らない。
+
 - スペクトラム表示は `Source/SpectrumAnalyzer.h`。**オーディオスレッドは
   `push()` でリングバッファに書くだけ**（`juce::AbstractFifo`、ロックなし・確保なし）、
   FFT は `pullSpectrum()` をメッセージスレッドから呼ぶ。バッファは 4 フレーム分で、

@@ -209,8 +209,11 @@ int main()
     // Parameters
     auto& apvts = processor.getValueTreeState();
 
-    check (processor.getParameters().size() == 4 * ParamIDs::numBands + 1,
-           "each band publishes freq/gain/q and its own bypass, plus the global bypass");
+    // Four per band, the global bypass, and the oversampling choice.
+    constexpr int numPublishedParameters = 4 * ParamIDs::numBands + 2;
+
+    check (processor.getParameters().size() == numPublishedParameters,
+           "each band publishes freq/gain/q and its own bypass, plus bypass and oversampling");
 
     // The AU wrapper sorts by version hint and hosts address automation by that
     // position, so every release that added bands had to use a hint of its own.
@@ -419,7 +422,7 @@ int main()
 
         MyFirstMasteringEQAudioProcessor twiceRestored;
         twiceRestored.setStateInformation (secondBlock.getData(), (int) secondBlock.getSize());
-        check (twiceRestored.getValueTreeState().state.getNumChildren() == 4 * ParamIDs::numBands + 1,
+        check (twiceRestored.getValueTreeState().state.getNumChildren() == numPublishedParameters,
                "saving twice keeps the parameter list flat");
 
         // Saving, reloading and saving again has to produce the same bytes: the
@@ -455,6 +458,87 @@ int main()
         check (std::abs (legacyAb.getValueTreeState().getRawParameterValue (ParamIDs::gain[0])->load() - 3.0f)
                    < 1.0e-3f,
                "an older session seeds both slots from its own values");
+    }
+
+    //==========================================================================
+    // Oversampling: the bands run at 2x or 4x the session rate and the host is
+    // told about the delay the resamplers add.
+    {
+        MyFirstMasteringEQAudioProcessor osProcessor;
+        auto& osState = osProcessor.getValueTreeState();
+
+        check (osProcessor.getOversamplingFactor() == 1, "oversampling starts at 1x");
+        check (osProcessor.getLatencySamples() == 0, "1x adds no latency");
+
+        setParameterValue (osProcessor, ParamIDs::oversampling, 1.0f);   // "2x"
+
+        osProcessor.setPlayConfigDetails (2, 2, 48000.0, 512);
+        osProcessor.prepareToPlay (48000.0, 512);
+
+        check (osProcessor.getOversamplingFactor() == 2, "prepareToPlay() applies the 2x choice");
+
+        const auto latency2x = osProcessor.getLatencySamples();
+        check (latency2x > 0, "2x reports the resampler latency to the host");
+
+        check (std::abs (measureCurrentSettingsDb (osProcessor, 48000.0, 1000.0)) < 0.2,
+               "2x is transparent at 0 dB");
+
+        const auto boost2x = measureGainDb (osProcessor, 48000.0, 1000.0f, 12.0f, 1.0f, 1000.0);
+        check (std::abs (boost2x - 12.0) < 0.5, "a +12 dB band still measures +12 dB at 2x");
+
+        setParameterValue (osProcessor, ParamIDs::oversampling, 2.0f);   // "4x")
+
+        const auto boost4x = measureGainDb (osProcessor, 48000.0, 1000.0f, 12.0f, 1.0f, 1000.0);
+        check (std::abs (boost4x - 12.0) < 0.5, "a +12 dB band still measures +12 dB at 4x");
+        check (osProcessor.getOversamplingFactor() == 4, "prepareToPlay() applies the 4x choice");
+        check (osProcessor.getLatencySamples() > latency2x, "4x adds more latency than 2x");
+
+        // The choice travels with the session.
+        juce::MemoryBlock osBlock;
+        osProcessor.getStateInformation (osBlock);
+
+        MyFirstMasteringEQAudioProcessor osRestored;
+        osRestored.setStateInformation (osBlock.getData(), (int) osBlock.getSize());
+        check (std::abs (osRestored.getValueTreeState()
+                             .getRawParameterValue (ParamIDs::oversampling)->load() - 2.0f) < 1.0e-3f,
+               "the session restores the oversampling choice");
+
+        // Turning the switch while audio is running ducks, switches and fades
+        // back in, rather than restarting the plugin.
+        MyFirstMasteringEQAudioProcessor live;
+        live.setPlayConfigDetails (2, 2, 48000.0, 512);
+        live.prepareToPlay (48000.0, 512);
+
+        juce::AudioBuffer<float> liveBlock (2, 512);
+        juce::MidiBuffer liveMidi;
+        float peak = 0.0f;
+        bool finite = true;
+
+        for (int blockIndex = 0; blockIndex < 40; ++blockIndex)
+        {
+            fillWithSine (liveBlock, 1000.0, 48000.0);
+
+            if (blockIndex == 10)
+                setParameterValue (live, ParamIDs::oversampling, 1.0f);
+
+            live.processBlock (liveBlock, liveMidi);
+
+            for (int channel = 0; channel < liveBlock.getNumChannels(); ++channel)
+            {
+                const auto* samples = liveBlock.getReadPointer (channel);
+
+                for (int i = 0; i < liveBlock.getNumSamples(); ++i)
+                {
+                    finite = finite && std::isfinite (samples[i]);
+                    peak = juce::jmax (peak, std::abs (samples[i]));
+                }
+            }
+        }
+
+        check (finite, "a live switch produces no NaN or infinity");
+        check (peak < 1.5f, "a live switch does not overshoot");
+        check (live.getOversamplingFactor() == 2, "a live switch takes effect without a restart");
+        check (live.getLatencySamples() > 0, "the latency is reported after a live switch");
     }
 
     //==========================================================================
@@ -1068,9 +1152,10 @@ int main()
             }
         }
 
-        // Band 1's own bypass is newer than v0.1.0 as well.
-        if (auto child = legacyState.getChildWithProperty ("id", ParamIDs::bandBypass[0]); child.isValid())
-            legacyState.removeChild (child, nullptr);
+        // Band 1's own bypass and the oversampling switch are newer than v0.1.0.
+        for (const auto* parameterID : { ParamIDs::bandBypass[0], ParamIDs::oversampling })
+            if (auto child = legacyState.getChildWithProperty ("id", parameterID); child.isValid())
+                legacyState.removeChild (child, nullptr);
 
         // freq, gain, q and bypass are all a v0.1.0 session could hold.
         check (legacyState.getNumChildren() == 4,
@@ -1122,6 +1207,11 @@ int main()
                     fourBandState.removeChild (child, nullptr);
             }
         }
+
+        // The oversampling switch came later than v0.3.0.
+        if (auto child = fourBandState.getChildWithProperty ("id", ParamIDs::oversampling);
+            child.isValid())
+            fourBandState.removeChild (child, nullptr);
 
         check (fourBandState.getNumChildren() == 4 * 4 + 1,
                "the v0.3.0 fixture carries four bands plus the global bypass");
@@ -1219,6 +1309,12 @@ int main()
                    "the graph, the knobs and the band buttons are there");
             check (abAButton != nullptr && abBButton != nullptr && abCopyButton != nullptr,
                    "the A/B buttons are there");
+
+            auto* oversamplingBox = dynamic_cast<juce::ComboBox*> (
+                editor->findChildWithID ("oversamplingBox"));
+
+            check (oversamplingBox != nullptr && oversamplingBox->getNumItems() == 3,
+                   "the oversampling box lists the three factors");
 
             if (abAButton != nullptr && abBButton != nullptr && abCopyButton != nullptr)
             {

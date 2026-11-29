@@ -174,6 +174,28 @@ MyFirstMasteringEQAudioProcessorEditor::MyFirstMasteringEQAudioProcessorEditor (
 
     updateAbButtons();
 
+    // Oversampling: the bands run at 2x or 4x the session rate, which costs CPU
+    // and adds latency the host compensates.
+    styleKnobLabel (oversamplingLabel, "OS");
+    addAndMakeVisible (oversamplingLabel);
+
+    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (
+            apvts.getParameter (ParamIDs::oversampling)))
+        oversamplingBox.addItemList (choice->choices, 1);
+
+    oversamplingBox.setComponentID ("oversamplingBox");
+    oversamplingBox.setTooltip ("Run the bands at 2x or 4x the session rate. "
+                                "Higher factors cost CPU and add latency the host compensates.");
+    oversamplingBox.setTitle ("Oversampling");
+    oversamplingBox.setColour (juce::ComboBox::backgroundColourId, juce::Colours::transparentBlack);
+    oversamplingBox.setColour (juce::ComboBox::textColourId, textPrimary);
+    oversamplingBox.setColour (juce::ComboBox::outlineColourId, textSecondary.withAlpha (0.35f));
+    oversamplingBox.setColour (juce::ComboBox::arrowColourId, accent);
+    addAndMakeVisible (oversamplingBox);
+
+    oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        apvts, ParamIDs::oversampling, oversamplingBox);
+
     bypassButton.setButtonText ("BYPASS");
     bypassButton.setColour (juce::ToggleButton::textColourId, textSecondary);
     bypassButton.setColour (juce::ToggleButton::tickColourId, accent);
@@ -338,7 +360,9 @@ void MyFirstMasteringEQAudioProcessorEditor::updateInfoLabel()
 
     const juce::String text = juce::String (sampleRate / 1000.0, 1) + " kHz   "
                             + juce::String (processorRef.getActiveChannelCount()) + " ch   "
-                            + juce::String (processorRef.getCurrentBlockSize()) + " samples";
+                            + juce::String (processorRef.getCurrentBlockSize()) + " samples   "
+                            + juce::String (processorRef.getOversamplingFactor()) + "x   "
+                            + "lat " + juce::String (processorRef.getLatencySamples());
 
     infoLabel.setText (text, juce::dontSendNotification);
 }
@@ -397,6 +421,10 @@ void MyFirstMasteringEQAudioProcessorEditor::resized()
     abBButton.setBounds (compareRow.removeFromLeft (30).reduced (1));
     compareRow.removeFromLeft (6);
     abCopyButton.setBounds (compareRow.removeFromLeft (54).reduced (1));
+
+    auto oversamplingArea = compareRow.removeFromRight (86);
+    oversamplingLabel.setBounds (oversamplingArea.removeFromLeft (24));
+    oversamplingBox.setBounds (oversamplingArea.reduced (0, 1));
 
     area.removeFromTop (8);
 

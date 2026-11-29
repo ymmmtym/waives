@@ -36,6 +36,9 @@ namespace ParamIDs
         "bypass1", "bypass2", "bypass3", "bypass4",
         "bypass5", "bypass6", "bypass7", "bypass8"
     };
+
+    // Added in v0.5.0, so it sorts after everything published before it.
+    inline constexpr const char* oversampling = "oversampling";
 }
 
 class MyFirstMasteringEQAudioProcessor final : public juce::AudioProcessor
@@ -107,6 +110,9 @@ public:
     /** Written by the audio thread, read by the editor's graph. */
     waives::spectrum::Analyzer& getSpectrumAnalyzer() noexcept { return spectrumAnalyzer; }
 
+    /** 1, 2 or 4: the factor the bands run at. */
+    int getOversamplingFactor() const noexcept { return activeOversamplingFactor.load (std::memory_order_relaxed); }
+
 private:
     // Biquad in transposed direct form II. Plain floats only, so retuning and
     // processing it never allocates or touches a reference count.
@@ -169,6 +175,18 @@ private:
         so a snapshot never contains a copy of an older snapshot. */
     static juce::ValueTree extractParameters (const juce::ValueTree& state);
 
+    /** 1, 2 or 4 for a choice parameter value. */
+    static int oversamplingFactorFor (float choiceIndex) noexcept;
+
+    // Retunes the bands, the ramps and the reported latency for `factor`. Safe
+    // on the audio thread: both oversamplers were prepared up front, so nothing
+    // here allocates.
+    void applyOversamplingFactor (int factor) noexcept;
+    void retuneSmoothing (double processingRate) noexcept;
+    /** Reads the parameter and, when it moved, ducks the wet path, switches the
+        oversampler and fades back in. Called once per block. */
+    void updateOversampling() noexcept;
+
     // Both of these expect abLock to be held.
     void storeActiveAbSnapshot();
     void recallAbSnapshot (int slot);
@@ -196,6 +214,19 @@ private:
     juce::AudioBuffer<float> dryBuffer;
 
     waives::spectrum::Analyzer spectrumAnalyzer;
+
+    std::atomic<float>* oversamplingParameter = nullptr;
+    std::atomic<int>    activeOversamplingFactor { 1 };
+    std::atomic<double> processingSampleRate { 0.0 };
+
+    // True from the moment the factor changed until the switch has been made.
+    // While it is set the wet target belongs to the duck, not to the bypass.
+    bool switchingOversampling = false;
+
+    // Both are prepared in prepareToPlay(), so changing the factor mid-session
+    // only switches which one runs.
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler2x;
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler4x;
 
     std::atomic<int>    currentProgram { 0 };
 
