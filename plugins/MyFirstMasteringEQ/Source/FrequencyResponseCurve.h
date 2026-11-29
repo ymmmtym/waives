@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PeakResponse.h"
+#include "SpectrumAnalyzer.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -38,6 +39,21 @@ public:
 
     /** Re-reads the parameters. The timer does this 20 times a second. */
     void refreshNow();
+
+    /** Pulls one frame from the analyser and repaints. The timer calls this;
+        the headless tests call it directly because no message loop is pumped. */
+    void updateSpectrum();
+
+    /** Where the spectrum behind the curves comes from; nullptr draws none. */
+    void setSpectrumSource (waives::spectrum::Analyzer* source) noexcept { spectrumSource = source; }
+
+    /** The spectrum currently drawn, in dB per FFT bin. Exposed so the tests can
+        check what the analyser produced without painting. */
+    const std::array<float, waives::spectrum::numBins>& getDisplayedSpectrum() const noexcept
+    {
+        return displayedSpectrum;
+    }
+    double getSpectrumSampleRate() const noexcept { return spectrumSampleRate; }
 
     /** Mapping between graph pixels and parameter values. */
     struct Geometry
@@ -78,6 +94,7 @@ private:
     void paintBand (juce::Graphics& g, juce::Rectangle<float> plot, int band) const;
     void paintCombined (juce::Graphics& g, juce::Rectangle<float> plot) const;
     void paintNodes (juce::Graphics& g, juce::Rectangle<float> plot) const;
+    void paintSpectrum (juce::Graphics& g, juce::Rectangle<float> plot) const;
 
     void timerCallback() override;
     Snapshot readSnapshot() const;
@@ -104,6 +121,11 @@ private:
     int soloBand = -1;
 
     Drag drag;
+
+    waives::spectrum::Analyzer* spectrumSource = nullptr;
+    std::array<float, waives::spectrum::numBins> displayedSpectrum {};
+    double spectrumSampleRate = 0.0;
+    bool spectrumValid = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FrequencyResponseCurve)
 };

@@ -458,6 +458,113 @@ int main()
     }
 
     //==========================================================================
+    // Spectrum analyser: the audio thread only fills a ring buffer, the graph
+    // does the FFT when it polls.
+    {
+        waives::spectrum::Analyzer analyzer;
+        std::array<float, waives::spectrum::numBins> bins {};
+
+        check (! analyzer.pullSpectrum (bins), "an empty analyser has no frame to give");
+    }
+
+    {
+        constexpr double analyserRate = 48000.0;
+        waives::spectrum::Analyzer analyzer;
+
+        juce::AudioBuffer<float> tone (2, 512);
+
+        for (int block = 0; block < 16; ++block)
+        {
+            fillWithSine (tone, 1000.0, analyserRate);
+            analyzer.push (tone, 0, tone.getNumSamples(), tone.getNumChannels());
+        }
+
+        std::array<float, waives::spectrum::numBins> bins {};
+        check (analyzer.pullSpectrum (bins), "the analyser returns a frame once it is full");
+
+        const auto binHz = analyserRate / (double) waives::spectrum::fftSize;
+        int peakBin = 0;
+
+        for (int bin = 1; bin < waives::spectrum::numBins; ++bin)
+            if (bins[(size_t) bin] > bins[(size_t) peakBin])
+                peakBin = bin;
+
+        const auto peakHz = (double) peakBin * binHz;
+        check (std::abs (peakHz - 1000.0) < 3.0 * binHz,
+               "a 1 kHz tone lands on the bin for 1 kHz");
+        // 1 kHz sits between two bins, and the Hann window splits its energy
+        // between them, so the peak reads about -1.7 dB rather than 0.
+        check (std::abs (bins[(size_t) peakBin]) < 2.5f,
+               "a full-scale sine reads within 2.5 dB of 0 dB");
+
+        // Silence has to stay quiet, otherwise the graph fills with noise floor.
+        waives::spectrum::Analyzer quiet;
+        juce::AudioBuffer<float> silence (2, 512);
+        silence.clear();
+
+        for (int block = 0; block < 16; ++block)
+            quiet.push (silence, 0, silence.getNumSamples(), silence.getNumChannels());
+
+        std::array<float, waives::spectrum::numBins> quietBins {};
+        quietBins.fill (0.0f);
+        check (quiet.pullSpectrum (quietBins), "the silent analyser still returns a frame");
+
+        float loudest = -200.0f;
+
+        for (const auto db : quietBins)
+            loudest = juce::jmax (loudest, db);
+
+        check (loudest <= -80.0f, "silence reads below -80 dB");
+    }
+
+    // The processor taps its own output, and the graph draws what it finds.
+    {
+        MyFirstMasteringEQAudioProcessor spectrumProcessor;
+        spectrumProcessor.setPlayConfigDetails (2, 2, 48000.0, 512);
+        spectrumProcessor.prepareToPlay (48000.0, 512);
+
+        juce::AudioBuffer<float> tone (2, 512);
+        juce::MidiBuffer spectrumMidi;
+
+        for (int block = 0; block < 16; ++block)
+        {
+            fillWithSine (tone, 1000.0, 48000.0);
+            spectrumProcessor.processBlock (tone, spectrumMidi);
+        }
+
+        std::array<float, waives::spectrum::numBins> bins {};
+        check (spectrumProcessor.getSpectrumAnalyzer().pullSpectrum (bins),
+               "the processor feeds the analyser from processBlock()");
+
+        // A second run of blocks gives the graph its own frame to pull.
+        for (int block = 0; block < 16; ++block)
+        {
+            fillWithSine (tone, 1000.0, 48000.0);
+            spectrumProcessor.processBlock (tone, spectrumMidi);
+        }
+
+        FrequencyResponseCurve spectrumCurve (spectrumProcessor.getValueTreeState(),
+                                              [&spectrumProcessor]
+                                              { return spectrumProcessor.getCurrentSampleRate(); });
+        spectrumCurve.setSpectrumSource (&spectrumProcessor.getSpectrumAnalyzer());
+        spectrumCurve.updateSpectrum();
+
+        check (std::abs (spectrumCurve.getSpectrumSampleRate() - 48000.0) < 1.0e-6,
+               "the graph learns the sample rate from the processor");
+
+        const auto& displayed = spectrumCurve.getDisplayedSpectrum();
+        int graphPeak = 0;
+
+        for (int bin = 1; bin < waives::spectrum::numBins; ++bin)
+            if (displayed[(size_t) bin] > displayed[(size_t) graphPeak])
+                graphPeak = bin;
+
+        check (std::abs ((double) graphPeak * (48000.0 / (double) waives::spectrum::fftSize) - 1000.0)
+                   < 3.0 * (48000.0 / (double) waives::spectrum::fftSize),
+               "the graph's spectrum peaks at the tone");
+    }
+
+    //==========================================================================
     // Frequency response of the peaking filter, measured by running a sine
     // through processBlock() and comparing RMS in / out.
     const auto boostDb = measureGainDb (processor, 48000.0, 1000.0f, 12.0f, 1.0f, 1000.0);

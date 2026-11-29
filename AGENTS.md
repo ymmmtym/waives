@@ -118,6 +118,10 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
 
 ### パラメータ
 
+- スペクトラム表示は `Source/SpectrumAnalyzer.h`。**オーディオスレッドは
+  `push()` でリングバッファに書くだけ**（`juce::AbstractFifo`、ロックなし・確保なし）、
+  FFT は `pullSpectrum()` をメッセージスレッドから呼ぶ。バッファは 4 フレーム分で、
+  あふれた分は捨てる（音には影響しない）。
 - A/B 比較（`MyFirstMasteringEQ`）は APVTS の外側で持つ: スナップショットは
   `apvts.copyState()` のパラメータ子ノードで、`AB_A` / `AB_B` というラッパーに入れて
   セッションへ保存する。**APVTS の子ノードの `value` は実値**（6.0 dB、1000 Hz）で、

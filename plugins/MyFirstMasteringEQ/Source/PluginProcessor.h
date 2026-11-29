@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PeakResponse.h"
+#include "SpectrumAnalyzer.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -103,6 +104,9 @@ public:
     //==========================================================================
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return apvts; }
 
+    /** Written by the audio thread, read by the editor's graph. */
+    waives::spectrum::Analyzer& getSpectrumAnalyzer() noexcept { return spectrumAnalyzer; }
+
 private:
     // Biquad in transposed direct form II. Plain floats only, so retuning and
     // processing it never allocates or touches a reference count.
@@ -190,6 +194,8 @@ private:
     // Holds the input while the wet signal is faded in or out. Sized once in
     // prepareToPlay(); processBlock never allocates.
     juce::AudioBuffer<float> dryBuffer;
+
+    waives::spectrum::Analyzer spectrumAnalyzer;
 
     std::atomic<int>    currentProgram { 0 };
 
