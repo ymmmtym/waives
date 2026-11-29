@@ -133,6 +133,19 @@ double FrequencyResponseCurve::effectiveSampleRate() const noexcept
     return lastSnapshot.sampleRate > 0.0 ? lastSnapshot.sampleRate : 48000.0;
 }
 
+double FrequencyResponseCurve::designSampleRate() const noexcept
+{
+    if (getProcessingSampleRate != nullptr)
+    {
+        const auto rate = getProcessingSampleRate();
+
+        if (rate > 0.0)
+            return rate;
+    }
+
+    return effectiveSampleRate();
+}
+
 FrequencyResponseCurve::Snapshot FrequencyResponseCurve::readSnapshot() const
 {
     Snapshot snapshot;
@@ -242,7 +255,7 @@ float FrequencyResponseCurve::combinedResponseDbAt (double hz) const
         if (! lastSnapshot.active[band])
             chain[band].gainDb = 0.0f;
 
-    return waives::peak::combinedResponseDb (effectiveSampleRate(), chain, hz);
+    return waives::peak::combinedResponseDb (designSampleRate(), chain, hz);
 }
 
 void FrequencyResponseCurve::setSoloBand (int band) noexcept
@@ -260,7 +273,7 @@ void FrequencyResponseCurve::setSoloBand (int band) noexcept
 juce::Point<float> FrequencyResponseCurve::nodePosition (int band, juce::Rectangle<float> plot) const
 {
     const auto& settings = lastSnapshot.bands[(size_t) band];
-    const auto frequency = (double) waives::peak::clampToNyquist (settings, effectiveSampleRate()).frequency;
+    const auto frequency = (double) waives::peak::clampToNyquist (settings, designSampleRate()).frequency;
 
     return { Geometry::xFor (frequency, plot), Geometry::yFor (settings.gainDb, plot) };
 }
@@ -472,7 +485,7 @@ void FrequencyResponseCurve::paintGrid (juce::Graphics& g, juce::Rectangle<float
 void FrequencyResponseCurve::paintBand (juce::Graphics& g, juce::Rectangle<float> plot, int band) const
 {
     const auto& settings = lastSnapshot.bands[(size_t) band];
-    const auto rate = effectiveSampleRate();
+    const auto rate = designSampleRate();
     const auto colour = waives::ui::bandColour (band);
     const bool isSelected = band == selectedBand;
     const bool active = lastSnapshot.active[(size_t) band];

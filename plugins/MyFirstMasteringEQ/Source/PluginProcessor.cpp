@@ -56,6 +56,12 @@ namespace
     };
 
     constexpr int numFactoryPresets = (int) (sizeof (factoryPresets) / sizeof (factoryPresets[0]));
+
+    // Ramp lengths, in seconds of real time. They are re-applied whenever the
+    // oversampling factor changes, so they mean the same at 1x, 2x and 4x.
+    constexpr double bandSmoothingSeconds = 0.02;
+    constexpr double mixSmoothingSeconds  = 0.01;
+    constexpr double bypassFadeSeconds    = 0.01;
 }
 
 //==============================================================================
@@ -133,6 +139,15 @@ MyFirstMasteringEQAudioProcessor::createParameterLayout()
         "Bypass",
         false));
 
+    // v0.5.0 parameter: the bands run at the session rate, twice it, or four
+    // times it. Off by default, so the sound of an existing session does not
+    // change when the plugin is updated.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { ParamIDs::oversampling, 4 },
+        "Oversampling",
+        juce::StringArray { "1x", "2x", "4x" },
+        0));
+
     // Each generation of band bypasses sorts after everything published before
     // it.
     for (int band = 0; band < ParamIDs::numBands; ++band)
@@ -163,6 +178,22 @@ MyFirstMasteringEQAudioProcessor::MyFirstMasteringEQAudioProcessor()
         bands[index].bypassParameter    = apvts.getRawParameterValue (ParamIDs::bandBypass[index]);
     }
 
+    oversamplingParameter = apvts.getRawParameterValue (ParamIDs::oversampling);
+
+    // Created here rather than in prepareToPlay() so the audio thread never
+    // allocates one; prepareToPlay() only sizes them.
+    // useIntegerLatency adds the fractional delay the IIR stages need, so the
+    // latency the host compensates is the latency the signal actually gets.
+    oversampler2x = std::make_unique<juce::dsp::Oversampling<float>> (
+        2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    oversampler4x = std::make_unique<juce::dsp::Oversampling<float>> (
+        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+
+    // setLatencySamples() takes the listener lock, so the audio thread never
+    // calls it: it publishes the value and this timer hands it over.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        startTimerHz (10);
+
     // B starts as a copy of A, so the first switch does not land on an empty slot.
     storeActiveAbSnapshot();
     abSnapshots[1] = abSnapshots[0].createCopy();
@@ -178,11 +209,7 @@ void MyFirstMasteringEQAudioProcessor::prepareToPlay (double sampleRate, int sam
     activeChannels.store (juce::jmin (getTotalNumInputChannels(), getTotalNumOutputChannels()),
                           std::memory_order_relaxed);
 
-    // A peaking EQ is a zero-latency filter; the host needs to know that so it
-    // does not compensate the track by mistake.
-    setLatencySamples (0);
-
-    constexpr double smoothingSeconds = 0.02;
+    constexpr double smoothingSeconds = bandSmoothingSeconds;
 
     for (int index = 0; index < ParamIDs::numBands; ++index)
     {
@@ -198,7 +225,7 @@ void MyFirstMasteringEQAudioProcessor::prepareToPlay (double sampleRate, int sam
         band.smoothedGainDb.setCurrentAndTargetValue (band.gainParameter->load());
         band.smoothedQ.setCurrentAndTargetValue (band.qParameter->load());
 
-        band.smoothedMix.reset (sampleRate, 0.01);
+        band.smoothedMix.reset (sampleRate, mixSmoothingSeconds);
         band.smoothedMix.setCurrentAndTargetValue (bandMixTarget (index));
 
         for (auto& filter : band.filters)
@@ -206,14 +233,27 @@ void MyFirstMasteringEQAudioProcessor::prepareToPlay (double sampleRate, int sam
     }
 
     // 10 ms is long enough to be inaudible and short enough to feel instant.
-    constexpr double bypassFadeSeconds = 0.01;
-
     smoothedWet.reset (sampleRate, bypassFadeSeconds);
     smoothedWet.setCurrentAndTargetValue (bypassParameter->load() > 0.5f ? 0.0f : 1.0f);
 
     dryBuffer.setSize (juce::jmax (1, getTotalNumOutputChannels()),
                        juce::jmax (1, samplesPerBlock),
                        false, true, false);
+
+    // Sizing allocates, so it happens here and never on the audio thread.
+    const auto maximumBlock = (size_t) juce::jmax (1, samplesPerBlock);
+    oversampler2x->initProcessing (maximumBlock);
+    oversampler4x->initProcessing (maximumBlock);
+
+    // Preparation restores the wet value, so a duck that was in flight is over.
+    switchingOversampling = false;
+
+    // Room for the resampler latency, which is a handful of samples.
+    dryDelayBuffer.setSize (juce::jmax (1, getTotalNumOutputChannels()), 512, false, true, false);
+    dryDelayBuffer.clear();
+    dryDelayWriteIndex = 0;
+
+    applyOversamplingFactor (oversamplingFactorFor (oversamplingParameter->load()));
 
     updateFilterCoefficients();
 }
@@ -238,7 +278,9 @@ void MyFirstMasteringEQAudioProcessor::setSoloBand (int band) noexcept
 
 void MyFirstMasteringEQAudioProcessor::updateFilterCoefficients() noexcept
 {
-    const auto sampleRate = getCurrentSampleRate();
+    // The bands run at the oversampled rate, so that is what the coefficients
+    // have to be designed for.
+    const auto sampleRate = processingSampleRate.load (std::memory_order_relaxed);
 
     if (sampleRate <= 0.0)
         return;
@@ -325,7 +367,14 @@ void MyFirstMasteringEQAudioProcessor::processBlock (juce::AudioBuffer<float>& b
     for (int index = 0; index < ParamIDs::numBands; ++index)
         bands[(size_t) index].smoothedMix.setTargetValue (bandMixTarget (index));
 
-    smoothedWet.setTargetValue (bypassParameter->load() > 0.5f ? 0.0f : 1.0f);
+    // The duck that guards an oversampling switch owns the wet target until it
+    // has landed, so the bypass value must not fight it block after block.
+    if (! switchingOversampling)
+        smoothedWet.setTargetValue (bypassParameter->load() > 0.5f ? 0.0f : 1.0f);
+
+    // 3b) A new oversampling factor is applied once the wet path has faded out,
+    //     so the switch cannot click.
+    updateOversampling();
 
     // 4) The host may pass a block longer than the one announced in
     //    prepareToPlay(), so the dry copy is filled in chunks of its own size
@@ -350,15 +399,61 @@ void MyFirstMasteringEQAudioProcessor::processChunk (juce::AudioBuffer<float>& b
     // fully processed block works in place, and a fully bypassed block is left
     // untouched. The filter still runs while bypassed so that its state tracks
     // the input and the fade-in starts from a settled filter.
-    const bool needsDry = smoothedWet.isSmoothing() || smoothedWet.getCurrentValue() < 1.0f;
+    const auto ringSize = dryDelayBuffer.getNumSamples();
+    bool needsDry = (smoothedWet.isSmoothing() || smoothedWet.getCurrentValue() < 1.0f) && ringSize > 0;
 
-    if (needsDry)
+    // The wet path comes back delayed by the resampler, so the dry copy is taken
+    // through a delay of the same length: the fade mixes one instant of audio,
+    // and a bypassed plugin delays the track by the same amount as a processed
+    // one. The ring is fed even when no dry copy is needed, so it never holds
+    // stale audio when a fade starts.
+    const auto delaySamples = juce::jlimit (0, juce::jmax (0, ringSize - 1),
+                                            reportedLatency.load (std::memory_order_relaxed));
+    auto writeIndex = dryDelayWriteIndex;
+
+    for (int i = 0; i < length && ringSize > 0; ++i)
     {
+        const auto readIndex = (writeIndex + ringSize - delaySamples) % ringSize;
+
         for (int channel = 0; channel < channelsToProcess; ++channel)
-            dryBuffer.copyFrom (channel, 0, buffer, channel, start, length);
+        {
+            dryDelayBuffer.setSample (channel, writeIndex, buffer.getSample (channel, start + i));
+
+            if (needsDry)
+                dryBuffer.setSample (channel, i, dryDelayBuffer.getSample (channel, readIndex));
+        }
+
+        writeIndex = (writeIndex + 1) % ringSize;
     }
 
-    processWet (buffer, start, length, channelsToProcess);
+    dryDelayWriteIndex = writeIndex;
+
+    const auto factor = activeOversamplingFactor.load (std::memory_order_relaxed);
+
+    if (factor == 1)
+    {
+        processWet (buffer, start, length, channelsToProcess);
+    }
+    else
+    {
+        // The bands run on the upsampled copy; the dry/wet fade below stays at
+        // the session rate, so the two sides always line up.
+        auto block = juce::dsp::AudioBlock<float> (buffer)
+                         .getSubBlock ((size_t) start, (size_t) length)
+                         .getSubsetChannelBlock (0, (size_t) channelsToProcess);
+
+        auto& oversampler = factor == 2 ? *oversampler2x : *oversampler4x;
+        auto upsampled = oversampler.processSamplesUp (block);
+
+        float* channelPointers[2] { upsampled.getChannelPointer (0),
+                                    upsampled.getChannelPointer (channelsToProcess > 1 ? 1 : 0) };
+
+        juce::AudioBuffer<float> view (channelPointers, channelsToProcess,
+                                       (int) upsampled.getNumSamples());
+
+        processWet (view, 0, view.getNumSamples(), channelsToProcess);
+        oversampler.processSamplesDown (block);
+    }
 
     if (needsDry)
     {
@@ -521,6 +616,108 @@ void MyFirstMasteringEQAudioProcessor::copyActiveAbSlotToOther()
 
     storeActiveAbSnapshot();
     abSnapshots[(size_t) (1 - getActiveAbSlot())] = abSnapshots[(size_t) getActiveAbSlot()].createCopy();
+}
+
+//==============================================================================
+int MyFirstMasteringEQAudioProcessor::oversamplingFactorFor (float choiceIndex) noexcept
+{
+    const auto index = juce::jlimit (0, 2, (int) std::lround (choiceIndex));
+
+    return index == 0 ? 1 : (index == 1 ? 2 : 4);
+}
+
+void MyFirstMasteringEQAudioProcessor::retuneSmoothing (double processingRate) noexcept
+{
+    if (processingRate <= 0.0)
+        return;
+
+    for (auto& band : bands)
+    {
+        // reset() keeps the target and moves the current value onto it, which is
+        // what a switch wants: no ramp is left running at the old rate.
+        band.smoothedFrequency.reset (processingRate, bandSmoothingSeconds);
+        band.smoothedGainDb.reset (processingRate, bandSmoothingSeconds);
+        band.smoothedQ.reset (processingRate, bandSmoothingSeconds);
+        band.smoothedMix.reset (processingRate, mixSmoothingSeconds);
+    }
+
+    // The wet fade is advanced once per session-rate sample (the mix loop runs at
+    // the session rate), so it keeps the session rate even at 4x.
+    smoothedWet.reset (juce::jmax (1.0, getCurrentSampleRate()), bypassFadeSeconds);
+}
+
+void MyFirstMasteringEQAudioProcessor::applyOversamplingFactor (int factor) noexcept
+{
+    activeOversamplingFactor.store (factor, std::memory_order_relaxed);
+
+    const auto processingRate = getCurrentSampleRate() * (double) factor;
+    processingSampleRate.store (processingRate, std::memory_order_relaxed);
+
+    retuneSmoothing (processingRate);
+
+    // The host has to compensate the delay the resampling filters add. The value
+    // is published here and handed to the host on the message thread.
+    reportedLatency.store (factor == 2 ? (int) std::lround (oversampler2x->getLatencyInSamples())
+                           : factor == 4 ? (int) std::lround (oversampler4x->getLatencyInSamples())
+                                         : 0,
+                           std::memory_order_relaxed);
+    publishLatency();
+
+    // A chain that sat out the last stretch still holds its old resampler state,
+    // so both start from silence and a switch cannot replay an old tail.
+    oversampler2x->reset();
+    oversampler4x->reset();
+
+    for (auto& band : bands)
+        for (auto& filter : band.filters)
+            filter.reset();
+
+    updateFilterCoefficients();
+}
+
+void MyFirstMasteringEQAudioProcessor::updateOversampling() noexcept
+{
+    const auto requested = oversamplingFactorFor (oversamplingParameter->load());
+
+    if (requested == getOversamplingFactor())
+    {
+        switchingOversampling = false;
+        return;
+    }
+
+    // Duck to dry with the same ramp the bypass uses, switch when it lands, then
+    // fade back in. Without the duck the state reset would be a click.
+    if (! switchingOversampling)
+    {
+        switchingOversampling = true;
+        smoothedWet.setTargetValue (0.0f);
+        return;
+    }
+
+    if (smoothedWet.isSmoothing() || smoothedWet.getCurrentValue() > 0.0f)
+        return;
+
+    applyOversamplingFactor (requested);
+    switchingOversampling = false;
+    smoothedWet.setTargetValue (bypassParameter->load() > 0.5f ? 0.0f : 1.0f);
+}
+
+void MyFirstMasteringEQAudioProcessor::publishLatency() noexcept
+{
+    // setLatencySamples() takes the listener lock and calls the host's listeners,
+    // so it belongs on the message thread. The audio thread only stores the value.
+    if (! juce::MessageManager::existsAndIsCurrentThread())
+        return;
+
+    const auto latency = reportedLatency.load (std::memory_order_relaxed);
+
+    if (latency != getLatencySamples())
+        setLatencySamples (latency);
+}
+
+void MyFirstMasteringEQAudioProcessor::timerCallback()
+{
+    publishLatency();
 }
 
 //==============================================================================
