@@ -1,11 +1,13 @@
-# Logic Pro での確認手順（#19）
+# Logic Pro での確認手順
 
 AU を **実際の Logic Pro に読み込んで**確認するためのチェックリスト。
 自動でできる部分は `./scripts/verify-macos.sh` が担当するので、
 ここに残るのは「人が耳と目で確かめる」項目だけ。
 
-結果は [issue #19](https://github.com/ymmmtym/waives/issues/19) に貼ってください。
-最後にテンプレートがあります。
+**v0.4.0（`v0.4.0-b1e565c`）の実機確認は完了している**
+（[issue #19](https://github.com/ymmmtym/waives/issues/19) は記録として closed）。
+次のバージョンでは新しい issue を立て、この手順をやり直してから結果を貼る。
+最後にテンプレートがある。
 
 ## 0. 前提
 
@@ -222,7 +224,7 @@ for p in ~/Library/Audio/Plug-Ins/Components/MyFirstMasteringEQ.component \
 done
 ```
 
-## 報告テンプレート（#19 に貼る）
+## 報告テンプレート（確認したバージョンの issue に貼る）
 
 ```markdown
 ### 結果
