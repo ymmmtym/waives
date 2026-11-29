@@ -10,6 +10,7 @@ namespace
     const juce::Colour gridLine      { 0xff2c2f3f };
     const juce::Colour gridText      { 0xff6f7488 };
     const juce::Colour curveColour   { 0xffd7d9e6 };
+    const juce::Colour spectrumFill  { 0xff7c5cff };
 
     constexpr double minimumHz = 20.0;
     constexpr double maximumHz = 20000.0;
@@ -186,6 +187,51 @@ void FrequencyResponseCurve::refreshNow()
 void FrequencyResponseCurve::timerCallback()
 {
     refreshNow();
+    updateSpectrum();
+}
+
+void FrequencyResponseCurve::updateSpectrum()
+{
+    const auto sampleRate = effectiveSampleRate();
+
+    if (spectrumSource == nullptr || sampleRate <= 0.0)
+        return;
+
+    // A new sample rate changes what each bin means, so the old curve is stale.
+    if (std::abs (sampleRate - spectrumSampleRate) > 1.0e-6)
+    {
+        displayedSpectrum.fill (waives::spectrum::Analyzer::minimumDb);
+        spectrumSampleRate = sampleRate;
+    }
+
+    std::array<float, waives::spectrum::numBins> bins {};
+    const auto haveFrame = spectrumSource->pullSpectrum (bins);
+
+    // Rise instantly, fall slowly: a peak stays readable at 20 frames a second
+    // instead of flickering. The fall runs even without a new frame, so a
+    // stopped transport drains the graph instead of freezing it.
+    constexpr float fallPerFrame = 1.5f;
+    bool changed = haveFrame;
+
+    for (size_t i = 0; i < displayedSpectrum.size(); ++i)
+    {
+        const auto target = haveFrame
+                                ? juce::jmax (bins[i], waives::spectrum::Analyzer::minimumDb)
+                                : waives::spectrum::Analyzer::minimumDb;
+
+        const auto previous = displayedSpectrum[i];
+
+        displayedSpectrum[i] = target >= previous ? target
+                                                  : juce::jmax (target, previous - fallPerFrame);
+
+        if (std::abs (displayedSpectrum[i] - previous) > 1.0e-4f)
+            changed = true;
+    }
+
+    spectrumValid = true;
+
+    if (changed)
+        repaint();
 }
 
 float FrequencyResponseCurve::combinedResponseDbAt (double hz) const
@@ -495,6 +541,68 @@ void FrequencyResponseCurve::paintNodes (juce::Graphics& g, juce::Rectangle<floa
     }
 }
 
+void FrequencyResponseCurve::paintSpectrum (juce::Graphics& g, juce::Rectangle<float> plot) const
+{
+    if (! spectrumValid || spectrumSampleRate <= 0.0 || plot.getWidth() <= 0.0f)
+        return;
+
+    // The spectrum needs its own scale: the +/-20 dB window the EQ curves use is
+    // far too tight to show a mix, so it runs from -60 dB at the bottom to 0 dB
+    // at the top of the same plot.
+    constexpr float floorDb = -60.0f;
+    constexpr int   numPoints = 200;
+
+    const auto binHz   = spectrumSampleRate / (double) waives::spectrum::fftSize;
+    const auto nyquist = spectrumSampleRate * 0.5;
+
+    const auto yFor = [plot] (float db)
+    {
+        const auto proportion = juce::jlimit (0.0f, 1.0f, (db - floorDb) / -floorDb);
+        return plot.getBottom() - proportion * plot.getHeight();
+    };
+
+    juce::Path path;
+    path.startNewSubPath (plot.getX(), plot.getBottom());
+
+    for (int i = 0; i <= numPoints; ++i)
+    {
+        const auto proportion = (double) i / (double) numPoints;
+        const auto hz     = minimumHz * std::pow (maximumHz / minimumHz, proportion);
+        const auto nextHz = minimumHz * std::pow (maximumHz / minimumHz,
+                                                  (double) (i + 1) / (double) numPoints);
+
+        // Every bin the column covers is folded in, so a narrow peak survives the
+        // log mapping instead of falling between two pixels.
+        // There are no bins above Nyquist, so those columns sit on the floor
+        // rather than repeating the last bin across the top of the graph.
+        if (hz >= nyquist)
+        {
+            path.lineTo (plot.getX() + (float) proportion * plot.getWidth(), yFor (floorDb));
+            continue;
+        }
+
+        const auto firstBin = juce::jlimit (1, waives::spectrum::numBins - 1,
+                                            (int) std::floor (hz / binHz));
+        const auto lastBin  = juce::jlimit (firstBin, waives::spectrum::numBins - 1,
+                                            (int) std::ceil (nextHz / binHz));
+
+        float db = waives::spectrum::Analyzer::minimumDb;
+
+        for (int bin = firstBin; bin <= lastBin; ++bin)
+            db = juce::jmax (db, displayedSpectrum[(size_t) bin]);
+
+        path.lineTo (plot.getX() + (float) proportion * plot.getWidth(), yFor (db));
+    }
+
+    path.lineTo (plot.getRight(), plot.getBottom());
+    path.closeSubPath();
+
+    g.setColour (spectrumFill.withAlpha (0.16f));
+    g.fillPath (path);
+    g.setColour (spectrumFill.withAlpha (0.45f));
+    g.strokePath (path, juce::PathStrokeType (1.0f));
+}
+
 void FrequencyResponseCurve::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
@@ -504,6 +612,7 @@ void FrequencyResponseCurve::paint (juce::Graphics& g)
 
     const auto plot = Geometry::plotFor (bounds);
 
+    paintSpectrum (g, plot);
     paintGrid (g, bounds);
 
     for (int band = 0; band < ParamIDs::numBands; ++band)

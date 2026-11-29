@@ -120,6 +120,7 @@ MyFirstMasteringEQAudioProcessorEditor::MyFirstMasteringEQAudioProcessorEditor (
     addAndMakeVisible (bandBypassButton);
 
     curve.setComponentID ("frequencyResponseCurve");
+    curve.setSpectrumSource (&processorRef.getSpectrumAnalyzer());
     curve.onBandSelected = [this] (int band) { selectBand (band); };
     addAndMakeVisible (curve);
 
@@ -143,10 +144,10 @@ MyFirstMasteringEQAudioProcessorEditor::MyFirstMasteringEQAudioProcessorEditor (
     // makes the other slot match the one being heard.
     const auto configureCompareButton = [this] (juce::TextButton& button,
                                                 const juce::String& text,
-                                                const juce::String& componentID,
+                                                const juce::String& id,
                                                 const juce::String& tooltip)
     {
-        button.setComponentID (componentID);
+        button.setComponentID (id);
         button.setButtonText (text);
         button.setTooltip (tooltip);
         button.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);

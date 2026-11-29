@@ -277,6 +277,10 @@ void MyFirstMasteringEQAudioProcessor::updateFilterCoefficients() noexcept
 
 void MyFirstMasteringEQAudioProcessor::releaseResources()
 {
+    // The analyser is deliberately left alone: its ring belongs to the audio
+    // thread, while the editor's timer reads it from the message thread, and
+    // releaseResources() is not guaranteed to run on either. Stale samples age
+    // out of the four-frame buffer as soon as audio comes back.
 }
 
 bool MyFirstMasteringEQAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -356,23 +360,26 @@ void MyFirstMasteringEQAudioProcessor::processChunk (juce::AudioBuffer<float>& b
 
     processWet (buffer, start, length, channelsToProcess);
 
-    if (! needsDry)
-        return;
-
-    // One ramp step per sample, applied to every channel, so the fade lands on
-    // the same point in all of them.
-    for (int i = 0; i < length; ++i)
+    if (needsDry)
     {
-        const auto wetAmount = smoothedWet.getNextValue();
-
-        for (int channel = 0; channel < channelsToProcess; ++channel)
+        // One ramp step per sample, applied to every channel, so the fade lands
+        // on the same point in all of them.
+        for (int i = 0; i < length; ++i)
         {
-            auto* samples = buffer.getWritePointer (channel) + start;
-            const auto dry = dryBuffer.getSample (channel, i);
+            const auto wetAmount = smoothedWet.getNextValue();
 
-            samples[i] = dry + (samples[i] - dry) * wetAmount;
+            for (int channel = 0; channel < channelsToProcess; ++channel)
+            {
+                auto* samples = buffer.getWritePointer (channel) + start;
+                const auto dry = dryBuffer.getSample (channel, i);
+
+                samples[i] = dry + (samples[i] - dry) * wetAmount;
+            }
         }
     }
+
+    // The graph shows what leaves the plugin, so the tap is after the fade.
+    spectrumAnalyzer.push (buffer, start, length, channelsToProcess);
 }
 
 void MyFirstMasteringEQAudioProcessor::processWet (juce::AudioBuffer<float>& buffer,
