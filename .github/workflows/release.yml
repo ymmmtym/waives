@@ -30,6 +30,7 @@ jobs:
           - MyFirstMasteringEQ
           - MyFirstTapeMachine
           - MyFirstTubeAmp
+          - MyFirstBusCompressor
         platform: [linux, macos]
         include:
           - platform: linux

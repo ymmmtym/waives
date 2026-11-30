@@ -12,6 +12,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | ステレオリンクのバスコンプレッサー（ソフトニー / メイクアップ / ミックス） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -261,6 +262,46 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 それぞれの帯域だけを動かすこと、キャビネットの帯域制限、サグでレベルが落ち込むこと、
 デフォルト・プリセットが入力レベルとほぼ同じで「温かいが汚くない」範囲に収まることを確認している。
 
+### MyFirstBusCompressor — バスコンプレッサー
+
+`plugins/MyFirstBusCompressor/`。マスターやバスに挿して音量を揃えるための、
+ステレオリンク・ソフトニーのコンプレッサー。
+
+```
+入力
+  → ピーク検出（左右の大きい方。ステレオリンク）
+  → ソフトニー（THRESHOLD ± KNEE/2 でなめらかに圧縮へ入る）
+  → アタック / リリースの 1 ポール包絡（左右で 1 つのゲインを共有）
+  → MAKEUP
+  → MIX（ドライとクロスフェード）
+  → 出力
+```
+
+- **ステレオリンク**は左右の絶対値の大きい方で検出します。片側だけが大きいときに
+  反対側まで同じだけ下がるので、定位が動きません
+- **ソフトニー**は `over + knee/2` の二乗カーブ。ニー幅 0 dB なら通常のハードニーになります
+- **ミックス**は遅延のないドライとクロスフェードするので、パラレル圧縮に使えます。
+  ホスト側のバイパス（`processBlockBypassed()`）も同じクロスフェードを通ります
+- ゲインリダクションは読み出すと 0 に戻るピークホールドで、エディタのメーターが減衰を付けます
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | 説明 |
+|--------|-----|------|-----------|------|
+| Threshold | `threshold` | -60 – 0 dB | -18 dB | 圧縮が始まるレベル |
+| Ratio | `ratio` | 1 – 20 : 1 | 4 : 1 | しきい値を超えた分をどこまで下げるか |
+| Attack | `attack` | 0.1 – 100 ms | 10 ms | ゲインリダクションが目標に達する速さ |
+| Release | `release` | 10 – 1000 ms | 150 ms | 信号が下がったあと戻る速さ |
+| Knee | `knee` | 0 – 24 dB | 6 dB | しきい値まわりのなめらかな遷移幅 |
+| Makeup | `makeup` | -12 – +24 dB | 0 dB | 圧縮後の出力ゲイン |
+| Mix | `mix` | 0 – 100 % | 100 % | ドライと圧縮音のブレンド |
+| Bypass | `bypass` | off / on | off | 20 ms クロスフェード付きの素通し |
+
+ヘッドレステストは、Ratio 1:1 が完全な素通しになること、4:1 / -20 dBFS で約 10.5 dB
+下がること、6 dB のメイクアップがレベルを 2 倍にすること、Mix 0 % と各バイパス経路が
+ドライに一致すること、速いアタックほど早く下がること、左右が同じゲインで下がること、
+メーターが読むとクリアされること、状態の保存・復元、エディタのノブを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -284,7 +325,7 @@ main にマージするたびに自動で作られ、タグは `v<バージョ�
 | `<Plugin>-macos.tar.gz` | AU / VST3 / CLAP / Standalone（universal） |
 | `SHA256SUMS` | 上記のチェックサム |
 
-`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`。
+`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -505,6 +546,20 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | トーン・スタック | 独立した 4 つの biquad（ロー・シェルフ / ベル / ハイ・シェルフ / ベル）。受動回路の相互作用は近似していない |
 | キャビネット | HPF / LPF / ベルの 3 つ。常に動かしておき、ON/OFF はドライとのクロスフェードで切り替える |
 | スムージング | 20 ms。トーンは 64 サンプル単位で係数を更新 |
+
+### MyFirstBusCompressor
+
+| 項目 | 内容 |
+|------|------|
+| 検出 | 左右の `abs()` の大きい方を使うピーク検出。ゲインは 1 本だけ計算して両チャンネルに掛ける |
+| ゲイン計算 | dB 領域で `(1 - 1/ratio) * over`。ニー内は `(1 - 1/ratio) * (over + knee/2)^2 / (2 * knee)` |
+| 包絡 | 1 ポール。目標ゲインが現在値より小さいときアタック係数、大きいときリリース係数。係数はブロックごとに `exp()` で計算 |
+| スムージング | Makeup と Mix は `juce::SmoothedValue`（20 ms） |
+| レイテンシ | 0 サンプル（ルックアヘッド無し） |
+| バイパス | 遅延が無いので、Mix を 0 にするクロスフェードがそのまま時間整合する。`processBlockBypassed()` も同じ経路 |
+| メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
+
+`processBlock()` 内で確保するものは無い。状態は `float` 1 つと `std::atomic` だけ。
 
 ## 5. テスト
 
