@@ -50,7 +50,8 @@ enable_testing()
 set(WAIVES_PLUGINS
     MyFirstMasteringEQ
     MyFirstTapeMachine
-    MyFirstTubeAmp)
+    MyFirstTubeAmp
+    MyFirstCompressor)
 
 foreach(plugin IN LISTS WAIVES_PLUGINS)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/plugins/${plugin}/CMakeLists.txt")

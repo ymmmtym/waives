@@ -25,6 +25,7 @@ jobs:
           - MyFirstMasteringEQ
           - MyFirstTapeMachine
           - MyFirstTubeAmp
+          - MyFirstCompressor
         platform: [linux, macos]
         include:
           - platform: linux
