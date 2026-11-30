@@ -12,6 +12,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstTransientShaper`](plugins/MyFirstTransientShaper/) | トランジェント・シェイパー（アタック / サステイン、ステレオリンク検波） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -261,6 +262,56 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 それぞれの帯域だけを動かすこと、キャビネットの帯域制限、サグでレベルが落ち込むこと、
 デフォルト・プリセットが入力レベルとほぼ同じで「温かいが汚くない」範囲に収まることを確認している。
 
+### MyFirstTransientShaper — トランジェント・シェイパー
+
+`plugins/MyFirstTransientShaper/`。音の「アタック」と「サステイン（余韻）」を別々に
+持ち上げたり削ったりする。キックやスネアの粒を立てたい、ギターの鳴りを整えたい、
+といった場面で使う。
+
+```
+入力
+  → 検波（L/R の大きいほうを採用 = ステレオリンク）
+      → 速い包絡（attack 0.5 ms / release 60 ms）
+      → 遅い包絡（attack 40 ms / release 250 ms）
+  → 差分 (fast - slow) / slow を [-1, 1] に正規化
+  → アタック量 × 正の差分 + サステイン量 × 負の差分
+  → MIX / OUTPUT / バイパス（20 ms スムージング）
+```
+
+- **ステレオリンク**: 検波は L/R の大きいほうだけを見るので、片側にだけ来た
+  トランジェントでも左右が同じように動き、音像が動かない
+- **アタック**は速い包絡が遅い包絡を上回っている区間（音の立ち上がり）に効き、
+  **サステイン**は下回っている区間（減衰）に効く。正で持ち上げ、負で削る
+- ノブは 20 ms の `SmoothedValue` で追従するので、動かしてもクリックしない
+- レイテンシは 0。バイパスはドライへクロスフェードするので切り替えで音が飛ばない
+- 検波の時定数は `prepareToPlay()` でサンプルレートから作る（音声スレッドでは計算しない）
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | 説明 |
+|--------|-----|------|-----------|------|
+| Attack | `attack` | -100 – +100 % | 0 % | 立ち上がりを持ち上げる（負で丸める） |
+| Sustain | `sustain` | -100 – +100 % | 0 % | 余韻を持ち上げる（負で短くする） |
+| Mix | `mix` | 0 – 100 % | 100 % | 入力とのブレンド |
+| Output | `output` | -12 – +12 dB | 0 dB | 出力トリム |
+| Bypass | `bypass` | off / on | off | ドライへのクロスフェード付き素通し |
+
+#### プリセット
+
+| # | 名前 | Attack | Sustain | Mix | Output |
+|---|------|--------|---------|-----|--------|
+| 1 | Default | 0 % | 0 % | 100 % | 0 dB |
+| 2 | Punch | +70 % | -30 % | 100 % | 0 dB |
+| 3 | Snappy | +90 % | -70 % | 100 % | +1 dB |
+| 4 | Body | 0 % | +60 % | 100 % | -1 dB |
+| 5 | Parallel | +50 % | -40 % | 50 % | 0 dB |
+
+ヘッドレステストは、アタック / サステイン 0 % が bit-exact の素通しになること、
+アタック +100 % で立ち上がりのピークが上がること、サステイン -100 % で余韻が
+短くなること、MIX 0 % とバイパスが素通しになること、ホスト経由の
+`processBlockBypassed()` がドライに落ち着くこと、全サンプルレートで発散しないこと、
+状態の保存・復元、プリセット、エディタの最小サイズでのレイアウトを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -284,7 +335,7 @@ main にマージするたびに自動で作られ、タグは `v<バージョ�
 | `<Plugin>-macos.tar.gz` | AU / VST3 / CLAP / Standalone（universal） |
 | `SHA256SUMS` | 上記のチェックサム |
 
-`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`。
+`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstTransientShaper`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -505,6 +556,21 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | トーン・スタック | 独立した 4 つの biquad（ロー・シェルフ / ベル / ハイ・シェルフ / ベル）。受動回路の相互作用は近似していない |
 | キャビネット | HPF / LPF / ベルの 3 つ。常に動かしておき、ON/OFF はドライとのクロスフェードで切り替える |
 | スムージング | 20 ms。トーンは 64 サンプル単位で係数を更新 |
+
+### MyFirstTransientShaper
+
+2 本の包絡線（速い / 遅い）の差分で音の立ち上がりと減衰を分けて扱う。
+
+| 項目 | 内容 |
+|------|------|
+| 検波 | L/R の最大値を整流し、one-pole のピーク包絡 2 本（速い: 0.5 ms / 60 ms、遅い: 40 ms / 250 ms） |
+| 判定 | `(fast - slow) / max(slow, 1e-6)` を [-1, 1] に制限。正 = アタック、負 = 減衰 |
+| ゲイン | `1 + attack × max(delta, 0) + sustain × max(-delta, 0)`、0〜4 倍に制限 |
+| スムージング | ノブは `juce::SmoothedValue`（20 ms） |
+| レイテンシ | 0 サンプル |
+| チャンネル | 検波はリンク、ゲインは全チャンネルへ同じ値を適用 |
+
+`processBlock()` では **メモリ確保・ロック・`std::function` 呼び出しを行わない**。
 
 ## 5. テスト
 

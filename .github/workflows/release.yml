@@ -30,6 +30,7 @@ jobs:
           - MyFirstMasteringEQ
           - MyFirstTapeMachine
           - MyFirstTubeAmp
+          - MyFirstTransientShaper
         platform: [linux, macos]
         include:
           - platform: linux
