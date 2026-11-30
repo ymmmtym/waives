@@ -310,6 +310,47 @@ int main()
     }
 
     //==========================================================================
+    // Value -> text -> value -> text has to settle, which is what the CLAP
+    // validator checks.
+    {
+        MyFirstBusCompressorAudioProcessor processor;
+
+        for (const auto* id : { ParamIDs::attack, ParamIDs::release })
+        {
+            auto* parameter = processor.getValueTreeState().getParameter (id);
+
+            for (const auto value : { 10.0f, 99.96f, 150.0f, 999.94f, 999.99f, 1000.0f })
+            {
+                const auto first = parameter->getText (parameter->convertTo0to1 (value), 32);
+                const auto back = parameter->convertFrom0to1 (parameter->getValueForText (first));
+                const auto second = parameter->getText (parameter->convertTo0to1 (back), 32);
+
+                const auto message = juce::String (id) + " text settles: " + first + " -> " + second;
+
+                check (first == second, message.toRawUTF8());
+            }
+        }
+    }
+
+    //==========================================================================
+    // A session saved with the bypass on starts bypassed, even with full makeup
+    // gain: the first block must not ramp down from it.
+    {
+        MyFirstBusCompressorAudioProcessor processor;
+        setParameterValue (processor, ParamIDs::bypass, 1.0f);
+        setParameterValue (processor, ParamIDs::ratio, 1.0f);
+        setParameterValue (processor, ParamIDs::makeup, 24.0f);
+        setParameterValue (processor, ParamIDs::mix, 100.0f);
+        prepare (processor);
+
+        auto buffer = makeSine (440.0, 0.02);
+        const auto reference = buffer;
+        processAll (processor, buffer);
+
+        check (buffersMatch (buffer, reference), "a bypassed session starts bypassed on the first block");
+    }
+
+    //==========================================================================
     // State round-trip.
     {
         MyFirstBusCompressorAudioProcessor processor;

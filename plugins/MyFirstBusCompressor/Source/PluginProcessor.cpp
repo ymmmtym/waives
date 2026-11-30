@@ -22,10 +22,14 @@ namespace
 
     juce::String formatMilliseconds (float milliseconds, int)
     {
-        if (milliseconds >= 1000.0f)
-            return juce::String (milliseconds / 1000.0f, 2) + " s";
+        // The unit is chosen after rounding, not before: 999.99 ms would print as
+        // "1000.0 ms", which parses back as 1000 ms and prints as "1.00 s".
+        const auto rounded = std::round (milliseconds * 10.0f) / 10.0f;
 
-        return juce::String (milliseconds, 1) + " ms";
+        if (rounded >= 1000.0f)
+            return juce::String (rounded / 1000.0f, 2) + " s";
+
+        return juce::String (rounded, 1) + " ms";
     }
 
     float parseMilliseconds (const juce::String& text)
@@ -137,7 +141,11 @@ void MyFirstBusCompressorAudioProcessor::prepareToPlay (double sampleRate, int s
 
     smoothedMakeupGain.setCurrentAndTargetValue (
         juce::Decibels::decibelsToGain (makeupParameter->load()));
-    smoothedWet.setCurrentAndTargetValue (mixParameter->load() * 0.01f);
+    // A session saved with the bypass engaged starts silent, so the first block
+    // does not ramp down from full makeup gain.
+    smoothedWet.setCurrentAndTargetValue (bypassParameter->load() > 0.5f
+                                              ? 0.0f
+                                              : mixParameter->load() * 0.01f);
 
     envelopeGain = 1.0f;
     gainReductionPeakDb.store (0.0f, std::memory_order_relaxed);
