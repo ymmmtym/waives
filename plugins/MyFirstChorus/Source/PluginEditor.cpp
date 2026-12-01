@@ -104,17 +104,33 @@ MyFirstChorusAudioProcessorEditor::MyFirstChorusAudioProcessorEditor (MyFirstCho
     addAndMakeVisible (bypassButton);
     bypassAttachment = std::make_unique<ButtonAttachment> (apvts, ParamIDs::bypass, bypassButton);
 
-    const auto sampleRate = processorRef.getCurrentSampleRate();
-    statusLabel.setText (sampleRate > 0.0
-                             ? juce::String (sampleRate / 1000.0, 1) + " kHz  |  "
-                                   + juce::String (processorRef.getCurrentBlockSize()) + " samples"
-                             : "not prepared",
-                         juce::dontSendNotification);
+    refreshStatus();
+    startTimerHz (2);
 
     setSize (620, 360);
 }
 
-MyFirstChorusAudioProcessorEditor::~MyFirstChorusAudioProcessorEditor() = default;
+MyFirstChorusAudioProcessorEditor::~MyFirstChorusAudioProcessorEditor()
+{
+    stopTimer();
+}
+
+void MyFirstChorusAudioProcessorEditor::timerCallback()
+{
+    refreshStatus();
+}
+
+void MyFirstChorusAudioProcessorEditor::refreshStatus()
+{
+    const auto sampleRate = processorRef.getCurrentSampleRate();
+    const auto status = sampleRate > 0.0
+                            ? juce::String (sampleRate / 1000.0, 1) + " kHz  |  "
+                                  + juce::String (processorRef.getCurrentBlockSize()) + " samples"
+                            : juce::String ("not prepared");
+
+    if (statusLabel.getText() != status)
+        statusLabel.setText (status, juce::dontSendNotification);
+}
 
 //==============================================================================
 void MyFirstChorusAudioProcessorEditor::paint (juce::Graphics& g)

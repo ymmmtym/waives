@@ -8,7 +8,8 @@
 
 class MyFirstChorusAudioProcessor;
 
-class MyFirstChorusAudioProcessorEditor final : public juce::AudioProcessorEditor
+class MyFirstChorusAudioProcessorEditor final : public juce::AudioProcessorEditor,
+                                                private juce::Timer
 {
 public:
     explicit MyFirstChorusAudioProcessorEditor (MyFirstChorusAudioProcessor&);
@@ -19,6 +20,11 @@ public:
     void resized() override;
 
 private:
+    // The host may prepare the plugin after the editor opens, or change the
+    // sample rate mid-session, so the status line is refreshed on a timer.
+    void timerCallback() override;
+    void refreshStatus();
+
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
 

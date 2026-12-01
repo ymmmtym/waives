@@ -14,8 +14,20 @@ namespace
 
     juce::String formatHertz (float hertz, int)
     {
-        return hertz >= 1.0f ? juce::String (hertz, 2) + " Hz"
-                             : juce::String (hertz * 1000.0f, 0) + " mHz";
+        // The unit is chosen after rounding: 0.9999 Hz would print as
+        // "1000 mHz", which parses back as 1 Hz and prints as "1.00 Hz".
+        if (hertz >= 0.9995f)
+            return juce::String (hertz, 2) + " Hz";
+
+        return juce::String (hertz * 1000.0f, 0) + " mHz";
+    }
+
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+        const auto numeric = trimmed.getFloatValue();
+
+        return trimmed.containsIgnoreCase ("mhz") ? numeric * 0.001f : numeric;
     }
 
     juce::String formatPercent (float percent, int) { return juce::String (percent, 1) + " %"; }
@@ -42,7 +54,8 @@ MyFirstChorusAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::rate, versionHint }, "Rate",
         makeLogRange (0.05f, 8.0f, 0.6f), 0.6f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::depth, versionHint }, "Depth",
@@ -104,6 +117,8 @@ void MyFirstChorusAudioProcessor::prepareToPlay (double sampleRate, int samplesP
     smoothedOutputGain.reset (sampleRate, rampSeconds);
     smoothedWet.reset (sampleRate, rampSeconds);
     smoothedFeedback.reset (sampleRate, rampSeconds);
+    smoothedRate.reset (sampleRate, rampSeconds);
+    smoothedDepth.reset (sampleRate, rampSeconds);
 
     smoothedOutputGain.setCurrentAndTargetValue (
         juce::Decibels::decibelsToGain (outputParameter->load()));
@@ -113,6 +128,8 @@ void MyFirstChorusAudioProcessor::prepareToPlay (double sampleRate, int samplesP
                                               ? 0.0f
                                               : mixParameter->load() * 0.01f);
     smoothedFeedback.setCurrentAndTargetValue (feedbackParameter->load() * 0.01f);
+    smoothedRate.setCurrentAndTargetValue (rateParameter->load());
+    smoothedDepth.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, depthParameter->load() * 0.01f));
 
     lfoPhase = 0.0;
 }
@@ -166,9 +183,9 @@ void MyFirstChorusAudioProcessor::processInternal (juce::AudioBuffer<float>& buf
     smoothedOutputGain.setTargetValue (juce::Decibels::decibelsToGain (outputParameter->load()));
     smoothedWet.setTargetValue (wetTarget);
     smoothedFeedback.setTargetValue (juce::jlimit (0.0f, 0.9f, feedbackParameter->load() * 0.01f));
+    smoothedRate.setTargetValue (rateParameter->load());
+    smoothedDepth.setTargetValue (juce::jlimit (0.0f, 1.0f, depthParameter->load() * 0.01f));
 
-    const auto phaseIncrement = rateParameter->load() / sampleRate;
-    const auto depth = juce::jlimit (0.0f, 1.0f, depthParameter->load() * 0.01f);
     const auto baseDelaySamples = (float) (baseDelayMs * 0.001 * sampleRate);
     const auto swingSamples = (float) (maximumSwingMs * 0.001 * sampleRate);
 
@@ -177,6 +194,8 @@ void MyFirstChorusAudioProcessor::processInternal (juce::AudioBuffer<float>& buf
         const auto wet = smoothedWet.getNextValue();
         const auto feedback = smoothedFeedback.getNextValue();
         const auto outputGain = smoothedOutputGain.getNextValue();
+        const auto rate = smoothedRate.getNextValue();
+        const auto depth = smoothedDepth.getNextValue();
 
         for (int channel = 0; channel < numChannels; ++channel)
         {
@@ -194,13 +213,15 @@ void MyFirstChorusAudioProcessor::processInternal (juce::AudioBuffer<float>& buf
             // clamp the feedback path so a hot input cannot run away.
             delayLine.write (channel, std::clamp (dry + feedback * played, -4.0f, 4.0f));
 
+            // Output trims the effect, not the dry side: a settled bypass or a
+            // 0 % mix has to return the input unchanged whatever Output says.
             buffer.setSample (channel, sample,
-                              (dry * (1.0f - wet) + played * wet) * outputGain);
+                              dry * (1.0f - wet) + played * wet * outputGain);
         }
 
         delayLine.advance();
 
-        lfoPhase += phaseIncrement;
+        lfoPhase += rate / sampleRate;
 
         if (lfoPhase >= 1.0)
             lfoPhase -= 1.0;

@@ -137,6 +137,7 @@ int main()
         // and the pass-through can be compared exactly.
         MyFirstChorusAudioProcessor processor;
         setParameterValue (processor, ParamIDs::mix, 0.0f);
+        setParameterValue (processor, ParamIDs::output, -6.0f);
         prepare (processor);
 
         auto buffer = makeSine (1000.0, 0.200);
@@ -145,13 +146,14 @@ int main()
         processAll (processor, buffer);
 
         check (buffersMatch (buffer, reference, 1.0e-6f),
-               "mix at 0 % passes the input through unchanged");
+               "mix at 0 % passes the input through unchanged, whatever Output says");
     }
 
     //--------------------------------------------------------------------------
     {
         MyFirstChorusAudioProcessor processor;
         setParameterValue (processor, ParamIDs::bypass, 1.0f);
+        setParameterValue (processor, ParamIDs::output, 6.0f);
         prepare (processor);
 
         auto buffer = makeSine (1000.0, 0.200);
@@ -160,7 +162,54 @@ int main()
         processAll (processor, buffer);
 
         check (buffersMatch (buffer, reference, 1.0e-6f),
-               "the bypass parameter passes the input through unchanged");
+               "the bypass parameter passes the input through unchanged, whatever Output says");
+    }
+
+    //--------------------------------------------------------------------------
+    // The CLAP validator feeds every parameter through value -> text -> value ->
+    // text, so 0.9999 Hz must not print as "1000 mHz".
+    {
+        MyFirstChorusAudioProcessor processor;
+        auto* rate = processor.getValueTreeState().getParameter (ParamIDs::rate);
+
+        for (const auto value : { 0.05f, 0.6f, 0.9994f, 0.9995f, 0.9999f, 4.0f, 8.0f })
+        {
+            const auto first = rate->getText (rate->convertTo0to1 (value), 32);
+            const auto back = rate->convertFrom0to1 (rate->getValueForText (first));
+            const auto second = rate->getText (rate->convertTo0to1 (back), 32);
+            const auto message = "rate text settles: " + first + " -> " + second;
+
+            check (first == second, message.toRawUTF8());
+        }
+
+        check (rate->getText (rate->convertTo0to1 (0.05f), 32).contains ("mHz"),
+               "a sub-hertz rate is shown in millihertz");
+    }
+
+    //--------------------------------------------------------------------------
+    // Output trims the effect, so a fully wet signal follows it while the dry
+    // side stays at unity.
+    {
+        const auto wetRms = [] (float outputDb)
+        {
+            MyFirstChorusAudioProcessor processor;
+            setParameterValue (processor, ParamIDs::mix, 100.0f);
+            setParameterValue (processor, ParamIDs::depth, 0.0f);
+            setParameterValue (processor, ParamIDs::output, outputDb);
+            prepare (processor);
+
+            auto buffer = makeSine (1000.0, 0.200);
+            processAll (processor, buffer);
+
+            return rms (buffer, 0, buffer.getNumSamples());
+        };
+
+        const auto unity = wetRms (0.0f);
+        const auto trimmed = wetRms (-6.0f);
+        const auto differenceDb = juce::Decibels::gainToDecibels ((float) (trimmed / unity));
+
+        check (std::abs (differenceDb + 6.0f) < 0.1f,
+               "output gain trims a fully wet signal");
     }
 
     //--------------------------------------------------------------------------
@@ -172,7 +221,7 @@ int main()
         // Let the 20 ms crossfade reach the dry side before the signal arrives.
         juce::AudioBuffer<float> settling (2, (int) (sampleRate * 0.100));
         settling.clear();
-        processAll (processor, settling, true);
+        processAll (processor, settling);
 
         auto buffer = makeSine (1000.0, 0.200);
         auto reference = buffer;
