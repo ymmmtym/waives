@@ -51,7 +51,8 @@ set(WAIVES_PLUGINS
     MyFirstMasteringEQ
     MyFirstTapeMachine
     MyFirstTubeAmp
-    MyFirstBusCompressor)
+    MyFirstBusCompressor
+    MyFirstChorus)
 
 foreach(plugin IN LISTS WAIVES_PLUGINS)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/plugins/${plugin}/CMakeLists.txt")
