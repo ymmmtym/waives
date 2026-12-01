@@ -62,6 +62,7 @@ namespace
     juce::AudioBuffer<float> makeImpulse (int lengthSamples)
     {
         juce::AudioBuffer<float> buffer (2, lengthSamples);
+        buffer.clear();
 
         for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
             buffer.setSample (channel, 0, 1.0f);
@@ -171,7 +172,7 @@ int main()
         // Let the 20 ms crossfade reach the dry side before the signal arrives.
         juce::AudioBuffer<float> settling (2, (int) (sampleRate * 0.100));
         settling.clear();
-        processAll (processor, settling);
+        processAll (processor, settling, true);
 
         auto buffer = makeSine (1000.0, 0.200);
         auto reference = buffer;
@@ -187,6 +188,11 @@ int main()
         MyFirstChorusAudioProcessor processor;
         prepare (processor);
         setParameterValue (processor, ParamIDs::mix, 100.0f);
+
+        // The wet mix is still at its default: let the fade to dry complete.
+        juce::AudioBuffer<float> settling (2, (int) (sampleRate * 0.100));
+        settling.clear();
+        processAll (processor, settling, true);
 
         auto buffer = makeSine (1000.0, 0.200);
         auto reference = buffer;
