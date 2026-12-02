@@ -13,6 +13,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | ステレオリンクのバスコンプレッサー（ソフトニー / メイクアップ / ミックス） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstDeEsser`](plugins/MyFirstDeEsser/) | ディエッサー（可変スプリット / レンジ制限 / ハイバンド試聴） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -302,6 +303,49 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 ドライに一致すること、速いアタックほど早く下がること、左右が同じゲインで下がること、
 メーターが読むとクリアされること、状態の保存・復元、エディタのノブを確認している。
 
+### MyFirstDeEsser — ディエッサー
+
+`plugins/MyFirstDeEsser/`。歯擦音（サ行・シンバル）だけを下げるディエッサー。
+
+```
+入力
+  → スプリット（2 次バターワースのローパス。ハイバンド = 入力 - ローパス）
+  → ハイバンドのピーク検出（左右リンク）
+  → THRESHOLD / RATIO / RANGE からハイバンドのゲインを計算
+  → アタック / リリースの 1 ポール包絡
+  → ローバンド + ゲインを掛けたハイバンド
+  → MIX（ドライとクロスフェード）/ LISTEN
+  → 出力
+```
+
+- **スプリットは相補的**です。ローバンドをローパスで作り、ハイバンドを「入力 - ローバンド」で
+  取るので、足すと入力に戻ります。レイテンシは 0 サンプルで、ドライとのクロスフェードも
+  時間整合します
+- **RANGE** は下げられる深さの上限（-24 – 0 dB）です。RATIO と THRESHOLD がどれだけ下げろと
+  言っても、ここで止まるので「歯擦音が消えすぎる」ことを防げます
+- **LISTEN** はハイバンドだけを出力します。どの帯域を捕まえているかを耳で確かめられます
+- 検出は左右の大きい方を使うので、片側だけ歯擦音が強いときも定位が動きません
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | 説明 |
+|--------|-----|------|-----------|------|
+| Frequency | `frequency` | 2 – 16 kHz | 6 kHz | 制御する帯域と通す帯域の境目 |
+| Threshold | `threshold` | -60 – 0 dB | -24 dB | ハイバンドを下げ始めるレベル |
+| Ratio | `ratio` | 1 – 10 : 1 | 4 : 1 | しきい値を超えた分をどこまで下げるか |
+| Attack | `attack` | 0.1 – 50 ms | 3 ms | ハイバンドを下げる速さ |
+| Release | `release` | 10 – 500 ms | 80 ms | 歯擦音が終わったあと戻る速さ |
+| Range | `range` | -24 – 0 dB | -12 dB | 下げられる深さの上限 |
+| Mix | `mix` | 0 – 100 % | 100 % | ドライとディエッサー後のブレンド |
+| Listen | `listen` | off / on | off | ハイバンドだけを試聴 |
+| Bypass | `bypass` | off / on | off | 20 ms クロスフェード付きの素通し |
+
+ヘッドレステストは、Ratio 1:1 が素通しになること、8 kHz のトーンが下がり 300 Hz は
+動かないこと、RANGE が -6 dB で下げ止まること、Mix 0 % と各バイパス経路がドライに一致すること、
+LISTEN がローバンドを消してハイバンドを残すこと、速いアタックほど早く下がること、
+左右が同じゲインで下がること、メーターが読むとクリアされること、状態の保存・復元、
+エディタのノブを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -325,7 +369,7 @@ main にマージするたびに自動で作られ、タグは `v<バージョ�
 | `<Plugin>-macos.tar.gz` | AU / VST3 / CLAP / Standalone（universal） |
 | `SHA256SUMS` | 上記のチェックサム |
 
-`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`。
+`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`、`MyFirstDeEsser`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -560,6 +604,20 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
 
 `processBlock()` 内で確保するものは無い。状態は `float` 1 つと `std::atomic` だけ。
+
+### MyFirstDeEsser
+
+| 項目 | 内容 |
+|------|------|
+| スプリット | 2 次バターワースのローパス（Q = 0.707）。ハイバンドは `入力 - ローバンド` の相補分割 |
+| 検出 | ハイバンドの左右 `abs()` の大きい方。ゲインは 1 本だけ計算して両チャンネルに掛ける |
+| ゲイン計算 | dB 領域で `(1 - 1/ratio) * over` を `range` で下限クリップ |
+| 包絡 | 1 ポール。目標ゲインが現在値より小さいときアタック係数、大きいときリリース係数 |
+| スムージング | Mix と Listen は `juce::SmoothedValue`（20 ms）。係数は 32 サンプル単位で更新 |
+| レイテンシ | 0 サンプル（相補分割なので遅延線が要らない） |
+| バイパス | Mix を 0 にするクロスフェードがそのまま時間整合する。`processBlockBypassed()` も同じ経路 |
+| メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
+
 
 ## 5. テスト
 

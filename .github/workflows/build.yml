@@ -26,6 +26,7 @@ jobs:
           - MyFirstTapeMachine
           - MyFirstTubeAmp
           - MyFirstBusCompressor
+          - MyFirstDeEsser
         platform: [linux, macos]
         include:
           - platform: linux
