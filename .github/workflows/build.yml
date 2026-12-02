@@ -8,6 +8,18 @@ name: build
 
 on:
   pull_request:
+    # Whitelist: run the heavy build only when files that affect the build can
+    # change. If you add a new top-level directory that feeds into the build,
+    # add it here too, otherwise PRs touching only that directory will skip CI.
+    paths:
+      - 'CMakeLists.txt'
+      - 'VERSION'
+      - 'cmake/**'
+      - 'shared/**'
+      - 'tests/**'
+      - 'plugins/**'
+      - '.github/workflows/build.yml'
+      - '.github/workflows/_build-plugin.yml'
   workflow_dispatch:
 
 permissions:

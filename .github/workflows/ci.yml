@@ -1,0 +1,21 @@
+name: ci
+
+# Fast checks for workflow-only PRs. build.yml is path-filtered to the build
+# inputs, so .github-only PRs would otherwise skip CI entirely.
+
+on:
+  pull_request:
+    paths:
+      - '.github/**'
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint GitHub workflows
+        uses: raven-actions/actionlint@v2
