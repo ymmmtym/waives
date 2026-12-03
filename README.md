@@ -13,6 +13,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | ステレオリンクのバスコンプレッサー（ソフトニー / メイクアップ / ミックス） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstNoiseGate`](plugins/MyFirstNoiseGate/) | ステレオリンクのノイズゲート（ヒステリシス / ホールド / サイドチェイン HPF） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -302,6 +303,49 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 ドライに一致すること、速いアタックほど早く下がること、左右が同じゲインで下がること、
 メーターが読むとクリアされること、状態の保存・復元、エディタのノブを確認している。
 
+### MyFirstNoiseGate — ノイズゲート
+
+`plugins/MyFirstNoiseGate/`。ノイズやハムを止めるための、ステレオリンクのノイズゲート。
+
+```
+入力
+  → 検出（左右の大きい方。サイドチェインの HPF を通す）
+  → しきい値 + ヒステリシスで開閉（ホールド付き）
+  → アタック / リリースの 1 ポール包絡（左右で 1 つのゲインを共有）
+  → RANGE（閉じているときの減衰量）
+  → MIX（ドライとクロスフェード）
+  → 出力
+```
+
+- **ヒステリシス**は開くしきい値と閉じるしきい値を分けます。しきい値付近で信号が
+  揺れても開閉が往復しないので、チラつきません
+- **ホールド**は信号が閉じるしきい値を下回ってからも開いたままにする時間です。
+  短い無音でゲートが閉じて語尾が切れるのを防ぎます
+- **サイドチェインの HPF** は検出にだけ掛かります。低域のランブルでゲートが開くのを
+  防ぎ、音そのものは変えません
+- **RANGE** は閉じているときの減衰量です。0 dB にすると素通しのまま開閉だけします
+- ゲートは遅延を持たないので、ミックスとバイパスはそのまま時間整合します
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | 説明 |
+|--------|-----|------|-----------|------|
+| Threshold | `threshold` | -80 – 0 dB | -40 dB | ゲートが開くレベル |
+| Hysteresis | `hysteresis` | 0 – 24 dB | 3 dB | 閉じるしきい値をどれだけ下げるか |
+| Attack | `attack` | 0.1 – 100 ms | 1 ms | ゲートが開く速さ |
+| Hold | `hold` | 0 – 500 ms | 50 ms | 信号が下がってから閉じるまでの待ち時間 |
+| Release | `release` | 5 – 2000 ms | 100 ms | ゲートが閉じる速さ |
+| Range | `range` | -90 – 0 dB | -60 dB | 閉じているときの減衰量 |
+| Sidechain | `sidechain` | 20 – 500 Hz | 80 Hz | 検出だけに掛ける HPF |
+| Mix | `mix` | 0 – 100 % | 100 % | ドライとゲート音のブレンド |
+| Bypass | `bypass` | off / on | off | 20 ms クロスフェード付きの素通し |
+
+ヘッドレステストは、開いたゲートが素通しになること、閉じたゲートが RANGE 分下がること、
+RANGE 0 dB が素通しであること、ヒステリシスが帯域内で開いたままにすること、ホールドが
+指定時間だけ開いたままにすること、速いアタックほど早く開くこと、Mix 0 % と各バイパス経路が
+ドライに一致すること、メーターが読むとクリアされること、状態の保存・復元、
+エディタのノブを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -325,7 +369,7 @@ main にマージするたびに自動で作られ、タグは `v<バージョ�
 | `<Plugin>-macos.tar.gz` | AU / VST3 / CLAP / Standalone（universal） |
 | `SHA256SUMS` | 上記のチェックサム |
 
-`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`。
+`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`、`MyFirstNoiseGate`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -560,6 +604,20 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
 
 `processBlock()` 内で確保するものは無い。状態は `float` 1 つと `std::atomic` だけ。
+
+### MyFirstNoiseGate
+
+| 項目 | 内容 |
+|------|------|
+| 検出 | 左右の `abs()` の大きい方。検出だけに `waives::dsp::highPass()` を掛ける |
+| 開閉 | 開くのは `level >= threshold`。閉じるのは `level < threshold - hysteresis` がホールド時間続いたとき |
+| 包絡 | 1 ポール。目標ゲインが現在値より大きいときアタック係数、小さいときリリース係数。係数はブロックごとに `exp()` で計算 |
+| スムージング | Mix は `juce::SmoothedValue`（20 ms）。ゲートのゲインは 1 本を左右で共有 |
+| レイテンシ | 0 サンプル |
+| バイパス | 遅延が無いので、Mix を 0 にするクロスフェードがそのまま時間整合する。`processBlockBypassed()` も同じ経路 |
+| メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
+
+`processBlock()` 内で確保するものは無い。状態は `float` と `bool` / `int`、`std::atomic` だけ。
 
 ## 5. テスト
 
