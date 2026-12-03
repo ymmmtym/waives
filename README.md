@@ -13,6 +13,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | ステレオリンクのバスコンプレッサー（ソフトニー / メイクアップ / ミックス） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstDeEsser`](plugins/MyFirstDeEsser/) | スプリットバンドのディエッサー（レンジ制限 / リスン / ミックス） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -302,6 +303,49 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 ドライに一致すること、速いアタックほど早く下がること、左右が同じゲインで下がること、
 メーターが読むとクリアされること、状態の保存・復元、エディタのノブを確認している。
 
+### MyFirstDeEsser — スプリットバンドのディエッサー
+
+`plugins/MyFirstDeEsser/`。ボーカルの歯擦音（サ行・タ行・ハ行）だけを下げる
+スプリットバンドのディエッサー。低域は素通しなので、声の芯や息の暖かさは変わらない。
+
+```
+入力
+  → スプリット（LOW = LPF、HIGH = HPF。同じカットオフ・Q = 0.707）
+  → HIGH のピーク検出（左右の大きい方。ステレオリンク）
+  → しきい値を超えた分だけを RANGE まで下げる 1 ポール包絡
+  → LOW + HIGH × ゲイン
+  → MIX（ドライとクロスフェード）
+  → 出力
+```
+
+- **スプリットバンド**なので、帯域全体の音量ではなく歯擦音の帯域だけが下がります。
+  LOW と HIGH は同じカットオフの 2 次フィルタで、オーバーラップはありません
+- **RANGE** は 1 回に下げる上限です。しきい値を超えた分をそのまま下げ、
+  RANGE で頭打ちにするので、大きなサ行でも不自然に沈みません
+- **LISTEN** は検出している HIGH 帯域だけを出力します。FREQUENCY と THRESHOLD を
+  実際の歯擦音に合わせるときに使います（MIX 100 % で高域だけが聞こえます）
+- **MIX** は遅延のないドライとクロスフェードするので、パラレルにも使えます。
+  ホスト側のバイパス（`processBlockBypassed()`）も同じクロスフェードを通ります
+- ゲインリダクションは読み出すと 0 に戻るピークホールドで、エディタのメーターが減衰を付けます
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | 説明 |
+|--------|-----|------|-----------|------|
+| Frequency | `frequency` | 2 – 12 kHz | 6.5 kHz | ディエッサーが扱う帯域の分割周波数 |
+| Threshold | `threshold` | -60 – 0 dB | -24 dB | 高域のレベルがここを超えると下がり始める |
+| Range | `range` | 0 – 30 dB | 12 dB | 高域に掛かるゲインリダクションの上限 |
+| Attack | `attack` | 0.1 – 50 ms | 2 ms | ゲインリダクションが目標に達する速さ |
+| Release | `release` | 10 – 500 ms | 80 ms | 歯擦音が過ぎたあと戻る速さ |
+| Mix | `mix` | 0 – 100 % | 100 % | ドライとディエッサー音のブレンド |
+| Listen | `listen` | off / on | off | 検出している高域だけを出力する |
+| Bypass | `bypass` | off / on | off | 20 ms クロスフェード付きの素通し |
+
+ヘッドレステストは、Mix 0 % と各バイパス経路がドライに一致すること、9 kHz が RANGE の
+12 dB ぶん下がること、300 Hz と 9 kHz の混合信号で低域が動かず高域だけ下がること、
+LISTEN が低域を 30 dB 以上落とすこと、速いアタックほど早く下がること、メーターが
+読むとクリアされること、モノラル対応、状態の保存・復元、エディタのノブを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -325,7 +369,7 @@ main にマージするたびに自動で作られ、タグは `v<バージョ�
 | `<Plugin>-macos.tar.gz` | AU / VST3 / CLAP / Standalone（universal） |
 | `SHA256SUMS` | 上記のチェックサム |
 
-`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`。
+`<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`、`MyFirstDeEsser`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -560,6 +604,21 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
 
 `processBlock()` 内で確保するものは無い。状態は `float` 1 つと `std::atomic` だけ。
+
+### MyFirstDeEsser
+
+| 項目 | 内容 |
+|------|------|
+| スプリット | RBJ の LPF / HPF（Q = 0.707、同じカットオフ）。係数は 32 サンプルごとに更新 |
+| 検出 | 左右の HIGH 帯域の `abs()` の大きい方。ゲインは 1 本だけ計算して両チャンネルに掛ける |
+| ゲイン計算 | `min(RANGE, max(0, levelDb - THRESHOLD))` を dB で引く。しきい値以上を抑え、RANGE で頭打ち |
+| 包絡 | 1 ポール。目標ゲインが現在値より小さいときアタック係数、大きいときリリース係数 |
+| スムージング | Frequency と Mix は `juce::SmoothedValue`（20 ms） |
+| レイテンシ | 0 サンプル（スプリットフィルタは位相を変えるが遅延は報告しない） |
+| バイパス | 遅延が無いので、Mix を 0 にするクロスフェードがそのまま時間整合する。`processBlockBypassed()` も同じ経路 |
+| メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
+
+`processBlock()` 内で確保するものは無い。フィルタ状態は `Biquad` 2 つ × 2 チャンネルだけ。
 
 ## 5. テスト
 
