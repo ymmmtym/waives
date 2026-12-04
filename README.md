@@ -910,10 +910,13 @@ set(WAIVES_PLUGINS
     MySecondPlugin)      # ← 追加
 ```
 
-### 5. CI のマトリクスに追加する
+### 5. CI に追加する
 
-`.github/workflows/build.yml` の `matrix.plugin` に `MySecondPlugin` を足すと、
-Linux / macOS の両方でビルド・テスト・`auval` が走る。
+`.github/workflows/release.yml` の `matrix.plugin` に `MySecondPlugin` を足す。
+pull request の `build.yml` は変更されたファイルからプラグインを検出するので、
+`MySecondPlugin` のディレクトリを変えた PR は Linux / macOS の両方で
+そのプラグインだけをビルド・テスト・`auval` する。`shared/` や `cmake/` など
+全プラグインに効くファイルを変えた PR は、全プラグインをビルドする。
 
 ### 6. テストを書く
 

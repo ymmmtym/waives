@@ -1,16 +1,20 @@
 name: build
 
 # CI for pull requests. Pushes to main are covered by release.yml, which builds
-# with the same reusable workflow and then publishes a GitHub Release.
+# every plugin and then publishes a GitHub Release.
 #
-# Add a plugin to matrix.plugin once it appears in WAIVES_PLUGINS in the root
-# CMakeLists.txt.
+# A pull request only builds the plugins it touches. A change to a shared build
+# input (cmake/, shared/, tests/, or the reusable build workflow) can affect
+# every plugin, so it builds all of them. When nothing can be attributed to a
+# plugin (VERSION-only, root CMakeLists.txt-only, ...), it also builds all.
 
 on:
   pull_request:
     # Whitelist: run the heavy build only when files that affect the build can
-    # change. If you add a new top-level directory that feeds into the build,
-    # add it here too, otherwise PRs touching only that directory will skip CI.
+    # change. This gate decides whether the workflow runs at all; the `changes`
+    # job below decides which plugins to build. If you add a new top-level
+    # directory that feeds into the build, add it here and to the "build every
+    # plugin" patterns in the detection step.
     paths:
       - 'CMakeLists.txt'
       - 'VERSION'
@@ -26,19 +30,95 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: detect changed plugins
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.detect.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Diff the pull request's own commits, not the merge commit, so a
+          # conflicting pull request still gets this far. refs/pull/N/head also
+          # works for forks, where the head SHA is not a branch of this repo.
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
+          fetch-depth: 0
+
+      - name: Detect affected plugins
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eo pipefail
+
+          # Every plugin that exists on the head commit.
+          all_plugins=()
+          for dir in plugins/*/; do
+            if [ -f "${dir}CMakeLists.txt" ]; then
+              all_plugins+=("$(basename "$dir")")
+            fi
+          done
+
+          build_all=0
+          changed=()
+          if [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
+            # workflow_dispatch has no pull request to diff.
+            build_all=1
+          else
+            while IFS= read -r file; do
+              changed+=("$file")
+            done < <(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
+          fi
+
+          plugins=()
+          for file in "${changed[@]}"; do
+            case "$file" in
+              cmake/*|shared/*|tests/*|.github/workflows/build.yml|.github/workflows/_build-plugin.yml)
+                # Shared by every plugin, so rebuild all of them.
+                build_all=1
+                ;;
+              plugins/*/*)
+                name=${file#plugins/}
+                name=${name%%/*}
+                # A deleted plugin has no CMakeLists.txt, so it is skipped.
+                if [ -f "plugins/${name}/CMakeLists.txt" ]; then
+                  plugins+=("$name")
+                fi
+                ;;
+            esac
+          done
+
+          # VERSION and the root CMakeLists.txt carry no per-plugin code. When a
+          # pull request only touches those, there is nothing to attribute, so
+          # fall back to building everything.
+          if [ "$build_all" -eq 0 ] && [ "${#plugins[@]}" -eq 0 ]; then
+            build_all=1
+          fi
+
+          if [ "$build_all" -eq 1 ]; then
+            plugins=("${all_plugins[@]}")
+          fi
+
+          if [ "${#plugins[@]}" -eq 0 ]; then
+            json='[]'
+          else
+            json=$(printf '%s\n' "${plugins[@]}" | sort -u | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          fi
+          echo "plugins=${json}" >> "$GITHUB_OUTPUT"
+          echo "affected plugins: ${json}"
+
   build:
+    needs: changes
+    # An empty matrix is an error, so skip the call when nothing is affected.
+    if: needs.changes.outputs.plugins != '[]'
     strategy:
       fail-fast: false
       matrix:
         # A plugin row is multiplied by every platform row. The platform axis
         # has to live in the matrix itself: an include-only entry would
         # overwrite the single base combination instead of adding one.
-        plugin:
-          - MyFirstMasteringEQ
-          - MyFirstTapeMachine
-          - MyFirstTubeAmp
-          - MyFirstBusCompressor
-          - MyFirstChorus
+        plugin: ${{ fromJSON(needs.changes.outputs.plugins) }}
         platform: [linux, macos]
         include:
           - platform: linux

@@ -84,9 +84,13 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
    が無いと CLAP をビルドしないのに、CI の clap-validator は CLAP バンドルを無条件に
    検証するので、書き忘れると CI だけが落ちる。
 2. ルート `CMakeLists.txt` の `WAIVES_PLUGINS` に名前を足す。
-3. `.github/workflows/build.yml` と `release.yml` の `matrix.plugin` に足す。
-4. `build.yml` は `paths:` でビルド対象に絞っている。ビルドに影響する新しい
-   トップレベルのディレクトリを足した場合は、`build.yml` の `paths:` にも追加する。
+3. `.github/workflows/release.yml` の `matrix.plugin` に足す。pull request の
+   `build.yml` は変更されたプラグインを自動で検出するので、`build.yml` には
+   プラグイン名を書かない。
+4. `build.yml` は `paths:` でワークフロー自体の起動を絞り、検出ステップで
+   ビルドするプラグインを決める。ビルドに影響する新しいトップレベルの
+   ディレクトリを足した場合は、`paths:` と検出ステップの「全プラグインを
+   ビルドする」パターンの両方に追加する。
 5. `README.md` の表・プラグイン節・「4. 信号処理」の表を更新する。
 6. `tests/ProcessorTest.cpp` を書く（下記 5 章）。
 
