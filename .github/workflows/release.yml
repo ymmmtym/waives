@@ -31,6 +31,7 @@ jobs:
           - MyFirstTapeMachine
           - MyFirstTubeAmp
           - MyFirstBusCompressor
+          - MyFirstChorus
           - MyFirstNoiseGate
         platform: [linux, macos]
         include:

@@ -52,6 +52,7 @@ set(WAIVES_PLUGINS
     MyFirstTapeMachine
     MyFirstTubeAmp
     MyFirstBusCompressor
+    MyFirstChorus
     MyFirstNoiseGate)
 
 foreach(plugin IN LISTS WAIVES_PLUGINS)

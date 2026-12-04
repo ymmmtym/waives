@@ -85,8 +85,10 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
    検証するので、書き忘れると CI だけが落ちる。
 2. ルート `CMakeLists.txt` の `WAIVES_PLUGINS` に名前を足す。
 3. `.github/workflows/build.yml` と `release.yml` の `matrix.plugin` に足す。
-4. `README.md` の表・プラグイン節・「4. 信号処理」の表を更新する。
-5. `tests/ProcessorTest.cpp` を書く（下記 5 章）。
+4. `build.yml` は `paths:` でビルド対象に絞っている。ビルドに影響する新しい
+   トップレベルのディレクトリを足した場合は、`build.yml` の `paths:` にも追加する。
+5. `README.md` の表・プラグイン節・「4. 信号処理」の表を更新する。
+6. `tests/ProcessorTest.cpp` を書く（下記 5 章）。
 
 形式（VST3 / CLAP / Standalone、macOS では AU）は `waives_add_plugin()` が決めるので、
 プラグイン側で `FORMATS` を書かない。
