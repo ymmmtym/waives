@@ -23,6 +23,11 @@ on:
         type: string
         required: false
         default: ''
+      version:
+        description: Plugin version (MAJOR.MINOR.PATCH). Empty resolves from git tags.
+        type: string
+        required: false
+        default: ''
       retention_days:
         description: How long the artifact is kept
         type: number
@@ -128,7 +133,16 @@ jobs:
           tools/bin/clap-validator --version
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ inputs.extra_cmake_args }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version_args=()
+          if [ -n "${VERSION}" ]; then
+            version_args+=("-DWAIVES_VERSION=${VERSION}")
+          fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            ${version_args[@]+"${version_args[@]}"} ${{ inputs.extra_cmake_args }}
 
       - name: Build
         run: cmake --build build --config Release --parallel

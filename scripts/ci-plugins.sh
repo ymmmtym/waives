@@ -6,7 +6,7 @@
 #   scripts/ci-plugins.sh <base> <head>   plugins a pull request touches
 #
 # A pull request that changes a shared build input, or whose changes cannot be
-# attributed to a plugin (VERSION, the root CMakeLists.txt), builds everything.
+# attributed to a plugin (for example the root CMakeLists.txt), builds everything.
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -75,9 +75,9 @@ else
         esac
     done < <(git diff --name-only "$1...$2")
 
-    # VERSION and the root CMakeLists.txt carry no per-plugin code. When a
-    # pull request only touches those, there is nothing to attribute, so fall
-    # back to building everything.
+    # The root CMakeLists.txt carries no per-plugin code. When a pull request
+    # only touches it (or any other file that cannot be attributed to a plugin),
+    # there is nothing to attribute, so fall back to building everything.
     if [ "${build_all}" -eq 1 ] || [ "${#plugins[@]}" -eq 0 ]; then
         plugins=(${listed[@]+"${listed[@]}"})
     fi

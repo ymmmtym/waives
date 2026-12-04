@@ -354,8 +354,9 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 ## すぐ使う（ビルド不要）
 
 [Releases](https://github.com/ymmmtym/waives/releases) にビルド済みのバンドルがある。
-main にマージするたびに自動で作られ、タグは `v<バージョン>-<短い SHA>`（例 `v0.1.0-1899315`）。
-バージョンはリポジトリ直下の `VERSION` で決まる。
+`vMAJOR.MINOR.PATCH` タグ（例: `v0.6.0`）を push すると、全プラグインをビルドして
+GitHub Release を作る。タグがバージョンの唯一の源。古いリリースには
+`v0.5.0-e83ea8c` のような `v<バージョン>-<短い SHA>` 形式のものもある。
 
 プラグイン × OS ごとに 1 つのアーカイブが付く。
 
@@ -933,40 +934,38 @@ ctest --test-dir build --output-on-failure
 
 ## 11. リリースの運用
 
-main に push するたびに、`release` ワークフローがビルド・テスト・検証を通したうえで
-GitHub Release を作る。
+`vMAJOR.MINOR.PATCH` タグ（例: `v0.6.0`）を push すると、`release` ワークフローが
+全プラグインをビルド・テスト・検証し、GitHub Release を公開する。タグがバージョンの
+唯一の源で、CI はタグから `-DWAIVES_VERSION=X.Y.Z` を CMake に渡す。
 
-- タグは `v<VERSION>-<短い SHA>`（例: `v0.1.0-d1a7913`）。`VERSION` はリポジトリ直下の
-  `VERSION` ファイルが唯一の出所で、`CMakeLists.txt` と `release.yml` の両方が読む
-- 同じコミットで再実行した場合は、新しいリリースを作らず既存のタグに成果物を上書きする
+- ビルドとテストだけ確認したいときは `gh workflow run release.yml`（publish しない）
+- 同じタグで再実行した場合は、新しいリリースを作らず既存のタグに成果物を上書きする
   （`--clobber`）
 - 成果物は Linux / macOS の tarball と `SHA256SUMS`。検証手順は「すぐ使う」を参照
+- ローカルビルドは到達可能な最新のクリーンな semver タグ（無ければ `0.0.0`）を使う。
+  JUCE のメタデータは `MAJOR.MINOR.PATCH` の数値 3 要素を前提にするため、
+  `-rc1` や `+build` のようなプリリリース / ビルドメタデータは付けない
 
-### 同じバージョンで複数のリリースが並ぶ件
+### リリース手順
 
-タグにコミットの SHA が入るので、`VERSION` を上げないまま main が進むと
-`v0.1.0-5815984` と `v0.1.0-d1a7913` のように**同じバージョンのリリースが複数**できる。
-これは意図した挙動で、次の理由から**古いものも残す**方針にしている。
+1. `main` にリリースしたい変更をマージする
+2. main の最新コミットにタグを打って push する:
 
-- 「どのコミットのビルドか」がタグだけで分かるので、不具合の切り分けに使える
-- 過去のビルドを再現・再配布できる（AGPL の「対応するソース」の観点でも素直）
-- 最新のリリースが GitHub の `latest` になるため、利用者は最新を選べばよい
+   ```bash
+   git switch main && git pull --ff-only
+   git tag -a v0.6.0 -m "Waives 0.6.0"
+   git push origin v0.6.0
+   ```
 
-一覧を整理したくなった場合は、古いものを手動で消す（**不可逆**なので注意）:
+3. `release` ワークフローが通ると、`v0.6.0` の Release に全プラグインのバンドルが付く
+
+古い `v0.5.0-<sha7>` 形式のリリースは過去の記録として残す。古いリリースを消したい場合
+（**不可逆**なので注意）:
 
 ```bash
 gh release list
-gh release delete v0.1.0-5815984 --cleanup-tag   # タグも消す
+gh release delete v0.5.0-5815984 --cleanup-tag
 ```
-
-「同じ VERSION のリリースは 1 つだけにする」運用に変える場合は、
-`release.yml` の publish ジョブに「同じ VERSION の古いリリースを削除する」ステップを足す。
-
-### バージョンを上げる
-
-1. `VERSION` を書き換える（例: `0.1.0` → `0.2.0`）
-2. 同じ PR で README の該当箇所を更新する
-3. マージすると `v0.2.0-<sha>` が作られる
 
 ## ライセンス
 
