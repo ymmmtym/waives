@@ -14,6 +14,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | ステレオリンクのバスコンプレッサー（ソフトニー / メイクアップ / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstChorus`](plugins/MyFirstChorus/) | ステレオ・コーラス（直角位相 LFO / フィードバック / ミックス） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstNoiseGate`](plugins/MyFirstNoiseGate/) | ノイズゲート（ヒステリシス / ホールド / 検出用 HPF） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -342,6 +343,51 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 直角位相 LFO で左右が別々に動くこと、フィードバックの繰り返しが減衰すること、
 90 % フィードバックでも発散しないこと、状態の保存・復元を確認している。
 
+### MyFirstNoiseGate — ノイズゲート
+
+`plugins/MyFirstNoiseGate/`。無音区間のノイズ、ブリード、歯切れの悪いリリースを
+落とすためのステレオリンク・ノイズゲート。
+
+```
+入力
+  → 検出用 HPF（DETECT HPF。ランブルで開かないように）
+  → ピーク検出（左右の大きい方。ステレオリンク）
+  → しきい値との比較 + ヒステリシス + ホールド
+  → 開閉に応じた 1 ポールのゲイン（ATTACK / RELEASE）
+  → FLOOR（閉じているときの減衰量）
+  → バイパスのクロスフェード
+  → 出力
+```
+
+- **ヒステリシス**は「開くのは THRESHOLD、閉じるのは THRESHOLD − HYSTERESIS」。
+  しきい値付近で行き来する信号でも、ゲートが細かく開閉してチャタリングしません
+- **ホールド**は信号がしきい値を下回ってからも、指定時間だけ開いたままにします。
+  余韻の切れ目でゲートが閉じて音が途切れるのを防ぎます
+- **DETECT HPF** は検出側にだけ掛かるハイパスです。キックのランブルやハムで
+  ゲートが開いてしまうのを防ぎ、音そのものは変えません
+- **FLOOR** は閉じているときの減衰量です。0 dB にするとゲートは実質無効になり、
+  そのときは係数だけでなくゲインも 1 のままなので出力は完全に素通しになります
+- ステレオリンクなので、片側だけが大きいときに定位が動きません
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | 説明 |
+|--------|-----|------|-----------|------|
+| Threshold | `threshold` | -80 – 0 dB | -40 dB | ゲートが開くレベル |
+| Hysteresis | `hysteresis` | 0 – 24 dB | 6 dB | 閉じるレベルをどれだけ下げるか |
+| Attack | `attack` | 0.1 – 100 ms | 1 ms | ゲートが開く速さ |
+| Hold | `hold` | 0 – 500 ms | 50 ms | 信号が下がってから開いたままにする時間 |
+| Release | `release` | 5 – 2000 ms | 200 ms | ゲートが閉じる速さ |
+| Floor | `floor` | -80 – 0 dB | -60 dB | 閉じているときの減衰量 |
+| Detect HPF | `detectHpf` | 20 – 500 Hz | 80 Hz | 検出側だけのハイパス |
+| Bypass | `bypass` | off / on | off | 20 ms クロスフェード付きの素通し |
+
+ヘッドレステストは、開いたゲートが完全な素通しになること、閉じたゲートが FLOOR
+ちょうど（-60 dB）まで下がること、Floor 0 dB が bit-exact な素通しになること、
+ヒステリシスがあると帯の中では開いたまま・無いと同じレベルで閉じること、ホールドが
+指定時間だけ開いたままにすること、左右リンク、両方のバイパス経路、メーターの
+ピークホールド、パラメータの text 往復、状態の保存・復元、エディタのノブを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -367,7 +413,7 @@ GitHub Release を作る。タグがバージョンの唯一の源。古いリ�
 | `SHA256SUMS` | 上記のチェックサム |
 
 `<Plugin>` は `MyFirstMasteringEQ`、`MyFirstTapeMachine`、`MyFirstTubeAmp`、`MyFirstBusCompressor`、
-`MyFirstChorus`。
+`MyFirstChorus`、`MyFirstNoiseGate`。
 展開すると `<Plugin>_artefacts/Release/`、`LICENSE`、`THIRD-PARTY-NOTICES.md` が出てくる。
 
 ### Linux
@@ -617,6 +663,21 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 | テール | 1 秒（フィードバックが残るため） |
 
 `processBlock()` 内で確保するものは無い。状態は `float` 数個と `std::atomic` だけ。
+
+### MyFirstNoiseGate
+
+| 項目 | 内容 |
+|------|------|
+| 検出 | チャンネルごとに `waives::dsp::Biquad` のハイパスを通し、`abs()` の大きい方を使うピーク検出。ゲインは 1 本だけ計算して全チャンネルに掛ける |
+| 開閉判定 | `level >= threshold` で開き、`level < threshold - hysteresis` かつホールド切れで閉じる。ヒステリシス帯の中では状態を保つ |
+| 包絡 | 1 ポール。目標ゲインが現在値より大きいときアタック係数、小さいときリリース係数。係数はブロックごとに `exp()` で計算 |
+| スムージング | バイパスのクロスフェードだけ `juce::SmoothedValue`（20 ms） |
+| レイテンシ | 0 サンプル |
+| バイパス | 遅延が無いので、ドライへのクロスフェードがそのまま時間整合する。`processBlockBypassed()` も同じ経路 |
+| メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
+
+`processBlock()` 内で確保するものは無い。検出用フィルタは `prepareToPlay()` で
+作った固定サイズの `std::array` で、係数の更新は `std::array<float,5>` の代入だけ。
 
 ## 5. テスト
 

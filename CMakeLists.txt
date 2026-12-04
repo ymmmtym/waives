@@ -78,7 +78,8 @@ set(WAIVES_PLUGINS
     MyFirstTapeMachine
     MyFirstTubeAmp
     MyFirstBusCompressor
-    MyFirstChorus)
+    MyFirstChorus
+    MyFirstNoiseGate)
 
 foreach(plugin IN LISTS WAIVES_PLUGINS)
     add_subdirectory(plugins/${plugin})
