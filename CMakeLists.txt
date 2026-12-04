@@ -71,16 +71,18 @@ include(cmake/WaivesPlugin.cmake)
 
 enable_testing()
 
-# Every plugin the repository ships. `git grep WAIVES_PLUGINS` is the quickest
-# way to confirm that a new plugin is wired into the build, CI, and release.
-set(WAIVES_PLUGINS
-    MyFirstMasteringEQ
-    MyFirstTapeMachine
-    MyFirstTubeAmp
-    MyFirstBusCompressor
-    MyFirstChorus
-    MyFirstNoiseGate)
+# Every plugin directory under plugins/ that contains a CMakeLists.txt is built.
+# Adding a plugin means adding plugins/<Name>/; no central list to update.
+file(GLOB waives_manifests CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/CMakeLists.txt")
+set(WAIVES_PLUGINS "")
+foreach(manifest IN LISTS waives_manifests)
+    get_filename_component(plugin_dir "${manifest}" DIRECTORY)
+    get_filename_component(plugin "${plugin_dir}" NAME)
+    list(APPEND WAIVES_PLUGINS "${plugin}")
+endforeach()
+list(SORT WAIVES_PLUGINS)
 
 foreach(plugin IN LISTS WAIVES_PLUGINS)
-    add_subdirectory(plugins/${plugin})
+    add_subdirectory("plugins/${plugin}")
 endforeach()

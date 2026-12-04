@@ -12,47 +12,25 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "${repo_root}"
 
-# WAIVES_PLUGINS in the root CMakeLists.txt is the single source of truth for
-# which plugins exist. The sed handles the list on one line or many, with
-# semicolons or inline comments.
+# A plugin is any plugins/<Name>/ directory that contains a CMakeLists.txt.
+# This is the single source of truth; adding a plugin needs no central list.
 listed=()
-while IFS= read -r name; do
-    listed+=("${name}")
-done < <(sed -n '/set(WAIVES_PLUGINS/,/)/p' CMakeLists.txt |
-         sed -e 's/#.*//' -e 's/set(WAIVES_PLUGINS//' -e 's/).*//' |
-         tr ' \t;' '\n\n\n' | sed '/^$/d')
+for manifest in plugins/*/CMakeLists.txt; do
+    [ -f "${manifest}" ] || continue
+    listed+=("$(basename "$(dirname "${manifest}")")")
+done
 
 if [ "${#listed[@]}" -eq 0 ]; then
-    echo "could not read WAIVES_PLUGINS from CMakeLists.txt" >&2
+    echo "no plugins found under plugins/*/CMakeLists.txt" >&2
     exit 1
 fi
 
-# A directory that is not registered would silently never ship, and a
-# registered name without a directory breaks configure. Fail here with a
-# precise message instead of a missing-artifact error later.
-present=()
-for dir in plugins/*/; do
-    [ -f "${dir}CMakeLists.txt" ] && present+=("$(basename "${dir}")")
-done
-
-unregistered=()
-for name in ${present[@]+"${present[@]}"}; do
-    printf '%s\n' "${listed[@]}" | grep -qx -- "${name}" ||
-        unregistered+=("${name}")
-done
-
-missing=()
-for name in ${listed[@]+"${listed[@]}"}; do
-    [ -f "plugins/${name}/CMakeLists.txt" ] || missing+=("${name}")
-done
-
-if [ "${#unregistered[@]}" -gt 0 ] || [ "${#missing[@]}" -gt 0 ]; then
-    [ "${#unregistered[@]}" -gt 0 ] &&
-        echo "not in WAIVES_PLUGINS: ${unregistered[*]}" >&2
-    [ "${#missing[@]}" -gt 0 ] &&
-        echo "in WAIVES_PLUGINS but missing: ${missing[*]}" >&2
-    exit 1
-fi
+# Stable order (bash glob is already sorted, but keep this explicit).
+sorted=()
+while IFS= read -r name; do
+    sorted+=("${name}")
+done < <(printf '%s\n' "${listed[@]}" | LC_ALL=C sort)
+listed=(${sorted[@]+"${sorted[@]}"})
 
 plugins=()
 if [ "$#" -lt 2 ]; then

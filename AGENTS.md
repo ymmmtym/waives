@@ -25,7 +25,7 @@ JUCE 製オーディオプラグインのモノレポ。このファイルは、
 | `MyFirstTubeAmp` | 真空管アンプ（2 段 / トーン・スタック / サグ / キャビネット） |
 
 ```
-CMakeLists.txt              # WAIVES_PLUGINS に並んだものだけを configure する
+CMakeLists.txt              # plugins/*/CMakeLists.txt を自動検出して configure する
 cmake/WaivesPlugin.cmake    # 形式・警告フラグ・テストハーネス・AU コードの共通化
 cmake/Dependencies.cmake    # JUCE の取得（.cache/fetchcontent/）
 shared/WaivesDsp.h          # RBJ 係数 / biquad / ノイズ（プラグイン共通）
@@ -85,8 +85,7 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
    **`CLAP_ID`（と `CLAP_FEATURES`）を必ず書く。** `waives_add_plugin()` は `CLAP_ID`
    が無いと CLAP をビルドしないのに、CI の clap-validator は CLAP バンドルを無条件に
    検証するので、書き忘れると CI だけが落ちる。
-2. ルート `CMakeLists.txt` の `WAIVES_PLUGINS` に名前を足す。release がビルドする
-   プラグインもここから決まる。
+2. `plugins/<Name>/CMakeLists.txt` を置けば CMake / CI / release が自動検出する（root `CMakeLists.txt` の一覧更新は不要）。
 3. `build.yml` は `paths:` でワークフロー自体の起動を絞り、ビルドするプラグインは
    `scripts/ci-plugins.sh` が決める。ビルドに影響する新しいトップレベルの
    ディレクトリを足した場合は、`paths:` と `scripts/ci-plugins.sh` の
