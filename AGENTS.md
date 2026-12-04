@@ -37,6 +37,7 @@ plugins/<Name>/
 └── benchmarks/             # 任意。処理コストの計測（ctest には入れない）
 scripts/install-linux.sh    # ビルド済みプラグインを ~/.vst3 などへ
 scripts/verify-macos.sh     # macOS 実機で auval / pluginval をまとめて回す
+scripts/ci-plugins.sh       # CI がビルドするプラグインを選ぶ（PR は差分、main は全部）
 ```
 
 ---
@@ -83,16 +84,14 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
    **`CLAP_ID`（と `CLAP_FEATURES`）を必ず書く。** `waives_add_plugin()` は `CLAP_ID`
    が無いと CLAP をビルドしないのに、CI の clap-validator は CLAP バンドルを無条件に
    検証するので、書き忘れると CI だけが落ちる。
-2. ルート `CMakeLists.txt` の `WAIVES_PLUGINS` に名前を足す。
-3. `.github/workflows/release.yml` の `matrix.plugin` に足す。pull request の
-   `build.yml` は変更されたプラグインを自動で検出するので、`build.yml` には
-   プラグイン名を書かない。
-4. `build.yml` は `paths:` でワークフロー自体の起動を絞り、検出ステップで
-   ビルドするプラグインを決める。ビルドに影響する新しいトップレベルの
-   ディレクトリを足した場合は、`paths:` と検出ステップの「全プラグインを
-   ビルドする」パターンの両方に追加する。
-5. `README.md` の表・プラグイン節・「4. 信号処理」の表を更新する。
-6. `tests/ProcessorTest.cpp` を書く（下記 5 章）。
+2. ルート `CMakeLists.txt` の `WAIVES_PLUGINS` に名前を足す。release がビルドする
+   プラグインもここから決まる。
+3. `build.yml` は `paths:` でワークフロー自体の起動を絞り、ビルドするプラグインは
+   `scripts/ci-plugins.sh` が決める。ビルドに影響する新しいトップレベルの
+   ディレクトリを足した場合は、`paths:` と `scripts/ci-plugins.sh` の
+   「全プラグインをビルドする」パターンの両方に追加する。
+4. `README.md` の表・プラグイン節・「4. 信号処理」の表を更新する。
+5. `tests/ProcessorTest.cpp` を書く（下記 5 章）。
 
 形式（VST3 / CLAP / Standalone、macOS では AU）は `waives_add_plugin()` が決めるので、
 プラグイン側で `FORMATS` を書かない。

@@ -3,18 +3,17 @@ name: build
 # CI for pull requests. Pushes to main are covered by release.yml, which builds
 # every plugin and then publishes a GitHub Release.
 #
-# A pull request only builds the plugins it touches. A change to a shared build
-# input (cmake/, shared/, tests/, or the reusable build workflow) can affect
-# every plugin, so it builds all of them. When nothing can be attributed to a
-# plugin (VERSION-only, root CMakeLists.txt-only, ...), it also builds all.
+# A pull request only builds the plugins it touches. The selection lives in
+# scripts/ci-plugins.sh, which release.yml calls without arguments to build
+# every plugin.
 
 on:
   pull_request:
     # Whitelist: run the heavy build only when files that affect the build can
     # change. This gate decides whether the workflow runs at all; the `changes`
     # job below decides which plugins to build. If you add a new top-level
-    # directory that feeds into the build, add it here and to the "build every
-    # plugin" patterns in the detection step.
+    # directory that feeds into the build, add it here and to the shared
+    # patterns in scripts/ci-plugins.sh.
     paths:
       - 'CMakeLists.txt'
       - 'VERSION'
@@ -22,6 +21,7 @@ on:
       - 'shared/**'
       - 'tests/**'
       - 'plugins/**'
+      - 'scripts/ci-plugins.sh'
       - '.github/workflows/build.yml'
       - '.github/workflows/_build-plugin.yml'
   workflow_dispatch:
@@ -50,60 +50,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          set -eo pipefail
-
-          # Every plugin that exists on the head commit.
-          all_plugins=()
-          for dir in plugins/*/; do
-            if [ -f "${dir}CMakeLists.txt" ]; then
-              all_plugins+=("$(basename "$dir")")
-            fi
-          done
-
-          build_all=0
-          changed=()
+          set -euo pipefail
           if [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
             # workflow_dispatch has no pull request to diff.
-            build_all=1
+            json=$(scripts/ci-plugins.sh)
           else
-            while IFS= read -r file; do
-              changed+=("$file")
-            done < <(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
-          fi
-
-          plugins=()
-          for file in "${changed[@]}"; do
-            case "$file" in
-              cmake/*|shared/*|tests/*|.github/workflows/build.yml|.github/workflows/_build-plugin.yml)
-                # Shared by every plugin, so rebuild all of them.
-                build_all=1
-                ;;
-              plugins/*/*)
-                name=${file#plugins/}
-                name=${name%%/*}
-                # A deleted plugin has no CMakeLists.txt, so it is skipped.
-                if [ -f "plugins/${name}/CMakeLists.txt" ]; then
-                  plugins+=("$name")
-                fi
-                ;;
-            esac
-          done
-
-          # VERSION and the root CMakeLists.txt carry no per-plugin code. When a
-          # pull request only touches those, there is nothing to attribute, so
-          # fall back to building everything.
-          if [ "$build_all" -eq 0 ] && [ "${#plugins[@]}" -eq 0 ]; then
-            build_all=1
-          fi
-
-          if [ "$build_all" -eq 1 ]; then
-            plugins=("${all_plugins[@]}")
-          fi
-
-          if [ "${#plugins[@]}" -eq 0 ]; then
-            json='[]'
-          else
-            json=$(printf '%s\n' "${plugins[@]}" | sort -u | jq -R -s -c 'split("\n") | map(select(length > 0))')
+            json=$(scripts/ci-plugins.sh "${BASE_SHA}" "${HEAD_SHA}")
           fi
           echo "plugins=${json}" >> "$GITHUB_OUTPUT"
           echo "affected plugins: ${json}"

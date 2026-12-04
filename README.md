@@ -910,13 +910,11 @@ set(WAIVES_PLUGINS
     MySecondPlugin)      # ← 追加
 ```
 
-### 5. CI に追加する
+### 5. CI は自動で対象を決める
 
-`.github/workflows/release.yml` の `matrix.plugin` に `MySecondPlugin` を足す。
-pull request の `build.yml` は変更されたファイルからプラグインを検出するので、
-`MySecondPlugin` のディレクトリを変えた PR は Linux / macOS の両方で
-そのプラグインだけをビルド・テスト・`auval` する。`shared/` や `cmake/` など
-全プラグインに効くファイルを変えた PR は、全プラグインをビルドする。
+`WAIVES_PLUGINS` に登録すれば、pull request では変更したプラグインだけ、main への
+push では全プラグインを CI がビルドする（判定は `scripts/ci-plugins.sh`）。
+workflow にプラグイン名を書く必要はない。
 
 ### 6. テストを書く
 
@@ -924,7 +922,7 @@ pull request の `build.yml` は変更されたファイルからプラグイン
 `waives_add_plugin_tests()` が `ctest` に自動登録するので、`ctest --test-dir build` で
 全プラグインのテストがまとめて走る。
 
-### 7. ビルドと確認
+### 6. ビルドと確認
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
