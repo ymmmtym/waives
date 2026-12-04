@@ -22,16 +22,28 @@ permissions:
   contents: write
 
 jobs:
+  plugins:
+    name: list plugins
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.list.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read WAIVES_PLUGINS
+        id: list
+        run: |
+          set -euo pipefail
+          echo "plugins=$(scripts/ci-plugins.sh)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: plugins
     strategy:
       fail-fast: false
       matrix:
-        plugin:
-          - MyFirstMasteringEQ
-          - MyFirstTapeMachine
-          - MyFirstTubeAmp
-          - MyFirstBusCompressor
-          - MyFirstChorus
+        # Driven by WAIVES_PLUGINS in the root CMakeLists.txt, so adding a
+        # plugin does not touch this workflow.
+        plugin: ${{ fromJSON(needs.plugins.outputs.plugins) }}
         platform: [linux, macos]
         include:
           - platform: linux
