@@ -1,16 +1,19 @@
 name: build
 
 # CI for pull requests. Pushes to main are covered by release.yml, which builds
-# with the same reusable workflow and then publishes a GitHub Release.
+# every plugin and then publishes a GitHub Release.
 #
-# Add a plugin to matrix.plugin once it appears in WAIVES_PLUGINS in the root
-# CMakeLists.txt.
+# A pull request only builds the plugins it touches. The selection lives in
+# scripts/ci-plugins.sh, which release.yml calls without arguments to build
+# every plugin.
 
 on:
   pull_request:
     # Whitelist: run the heavy build only when files that affect the build can
-    # change. If you add a new top-level directory that feeds into the build,
-    # add it here too, otherwise PRs touching only that directory will skip CI.
+    # change. This gate decides whether the workflow runs at all; the `changes`
+    # job below decides which plugins to build. If you add a new top-level
+    # directory that feeds into the build, add it here and to the shared
+    # patterns in scripts/ci-plugins.sh.
     paths:
       - 'CMakeLists.txt'
       - 'VERSION'
@@ -18,6 +21,7 @@ on:
       - 'shared/**'
       - 'tests/**'
       - 'plugins/**'
+      - 'scripts/ci-plugins.sh'
       - '.github/workflows/build.yml'
       - '.github/workflows/_build-plugin.yml'
   workflow_dispatch:
@@ -26,20 +30,47 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: detect changed plugins
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.detect.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Diff the pull request's own commits, not the merge commit, so a
+          # conflicting pull request still gets this far. refs/pull/N/head also
+          # works for forks, where the head SHA is not a branch of this repo.
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
+          fetch-depth: 0
+
+      - name: Detect affected plugins
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
+            # workflow_dispatch has no pull request to diff.
+            json=$(scripts/ci-plugins.sh)
+          else
+            json=$(scripts/ci-plugins.sh "${BASE_SHA}" "${HEAD_SHA}")
+          fi
+          echo "plugins=${json}" >> "$GITHUB_OUTPUT"
+          echo "affected plugins: ${json}"
+
   build:
+    needs: changes
+    # An empty matrix is an error, so skip the call when nothing is affected.
+    if: needs.changes.outputs.plugins != '[]'
     strategy:
       fail-fast: false
       matrix:
         # A plugin row is multiplied by every platform row. The platform axis
         # has to live in the matrix itself: an include-only entry would
         # overwrite the single base combination instead of adding one.
-        plugin:
-          - MyFirstMasteringEQ
-          - MyFirstTapeMachine
-          - MyFirstTubeAmp
-          - MyFirstBusCompressor
-          - MyFirstChorus
-          - MyFirstNoiseGate
+        plugin: ${{ fromJSON(needs.changes.outputs.plugins) }}
         platform: [linux, macos]
         include:
           - platform: linux
