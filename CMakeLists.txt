@@ -1,14 +1,34 @@
 cmake_minimum_required(VERSION 3.22)
 
-# Single source of truth for the plugin metadata version. release.yml reads the
-# same file, so a release tag names the version it actually ships.
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" WAIVES_VERSION)
-string(STRIP "${WAIVES_VERSION}" WAIVES_VERSION)
+# Version stamped into the plugin bundles (JucePlugin_VersionString / Info.plist).
+# CI passes the release tag via -DWAIVES_VERSION=X.Y.Z. Local builds resolve the
+# latest clean vMAJOR.MINOR.PATCH tag reachable from HEAD; before the first such
+# tag they fall back to 0.0.0.
+set(WAIVES_VERSION "0.0.0" CACHE STRING "Plugin version (MAJOR.MINOR.PATCH)")
 
-# file(READ) does not make the build depend on the file; without this an edited
-# VERSION would only take effect after a manual re-configure.
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+if(WAIVES_VERSION VERSION_EQUAL "0.0.0")
+    find_package(Git QUIET)
+    if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" describe --tags --abbrev=0
+                    --match "v[0-9]*.[0-9]*.[0-9]*"
+                    --exclude "v[0-9]*.[0-9]*.[0-9]*-*"
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            OUTPUT_VARIABLE _waives_tag
+            RESULT_VARIABLE _waives_git_rc
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET)
+        if(_waives_git_rc EQUAL 0
+                AND _waives_tag MATCHES "^v([0-9]+\\.[0-9]+\\.[0-9]+)$")
+            set(WAIVES_VERSION "${CMAKE_MATCH_1}")
+        endif()
+    endif()
+endif()
+
+if(NOT WAIVES_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR
+        "WAIVES_VERSION must be MAJOR.MINOR.PATCH, got '${WAIVES_VERSION}'")
+endif()
 
 project(Waives VERSION ${WAIVES_VERSION} LANGUAGES C CXX)
 
@@ -23,7 +43,8 @@ if(UNIX AND NOT APPLE)
             "pkg-config was not found, but JUCE requires it on Linux.\n"
             "  Debian/Ubuntu : sudo apt install pkg-config\n"
             "  Fedora        : sudo dnf install pkgconf-pkg-config\n"
-            "  Arch          : sudo pacman -S pkgconf")
+            "  Arch          : sudo pacman -S pkgconf\n"
+            "Install it, then re-run CMake from an empty build directory.")
     endif()
 endif()
 
@@ -36,17 +57,22 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-option(WAIVES_BUILD_CLAP  "Build the CLAP format" ON)
+option(WAIVES_BUILD_CLAP "Build the CLAP format" ON)
 option(WAIVES_BUILD_TESTS "Build the headless processor tests" ON)
 option(WAIVES_BUILD_BENCHMARKS "Build the manual benchmark executables" ON)
+
+# Precompiled juceheaders are convenient for a single-target sketch. A mono-repo
+# with several plugins needs per-target module graphs so that a Standalone and a
+# VST3 don't share a global `#define JucePlugin_Build_Standalone 1`.
+set(JUCE_ENABLE_MODULE_SOURCE_GROUPS ON CACHE BOOL "" FORCE)
 
 include(cmake/Dependencies.cmake)
 include(cmake/WaivesPlugin.cmake)
 
 enable_testing()
 
-# One directory per plugin under plugins/. Only the plugins listed here are
-# configured; add the directory name to build a new plugin.
+# Every plugin the repository ships. `git grep WAIVES_PLUGINS` is the quickest
+# way to confirm that a new plugin is wired into the build, CI, and release.
 set(WAIVES_PLUGINS
     MyFirstMasteringEQ
     MyFirstTapeMachine
@@ -55,10 +81,5 @@ set(WAIVES_PLUGINS
     MyFirstChorus)
 
 foreach(plugin IN LISTS WAIVES_PLUGINS)
-    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/plugins/${plugin}/CMakeLists.txt")
-        message(FATAL_ERROR
-            "plugins/${plugin}/CMakeLists.txt is missing, but ${plugin} is listed in WAIVES_PLUGINS")
-    endif()
-
     add_subdirectory(plugins/${plugin})
 endforeach()

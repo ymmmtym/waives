@@ -1,7 +1,6 @@
 name: build
 
-# CI for pull requests. Pushes to main are covered by release.yml, which builds
-# every plugin and then publishes a GitHub Release.
+# CI for pull requests. Tagged releases are built by release.yml.
 #
 # A pull request only builds the plugins it touches. The selection lives in
 # scripts/ci-plugins.sh, which release.yml calls without arguments to build
@@ -16,7 +15,6 @@ on:
     # patterns in scripts/ci-plugins.sh.
     paths:
       - 'CMakeLists.txt'
-      - 'VERSION'
       - 'cmake/**'
       - 'shared/**'
       - 'tests/**'

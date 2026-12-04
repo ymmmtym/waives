@@ -14,7 +14,7 @@ JUCE 製オーディオプラグインのモノレポ。このファイルは、
 | 形式 | Linux: VST3 / CLAP / Standalone、macOS: 加えて AU |
 | 言語 | C++17 |
 | ビルド | CMake 3.22+ / Ninja |
-| バージョン | `VERSION` が唯一の源。リリースタグは `v<VERSION>-<sha7>` |
+| バージョン | `vMAJOR.MINOR.PATCH` の git タグが唯一の源。CI は `-DWAIVES_VERSION` で渡し、ローカルは到達可能な最新のクリーンな semver タグ（無ければ `0.0.0`）を使う |
 
 いまあるプラグイン:
 
@@ -38,6 +38,7 @@ plugins/<Name>/
 scripts/install-linux.sh    # ビルド済みプラグインを ~/.vst3 などへ
 scripts/verify-macos.sh     # macOS 実機で auval / pluginval をまとめて回す
 scripts/ci-plugins.sh       # CI がビルドするプラグインを選ぶ（PR は差分、main は全部）
+scripts/ci-version.sh       # リリースタグからバージョンを解決・検証する
 ```
 
 ---
@@ -212,8 +213,9 @@ waives::test::check (condition, "what the check proves");   // 1 行出力、失
 - 1 PR = 1 テーマ（1 プラグイン、1 修正）。CI は **プラグイン × プラットフォーム**の
   マトリクスで、VST3 は pluginval、CLAP は clap-validator、AU は auval + pluginval まで回す。
 - マージは squash。タイトルは `... (#N)` の形（既存の履歴に合わせる）。
-- バージョンを上げたい PR で `VERSION` を書き換える。main への push で
-  `release.yml` が `v<VERSION>-<sha7>` のタグと Release を作る。
+- リリースは `vMAJOR.MINOR.PATCH` タグを push すると `release.yml` が走り、全プラグインを
+  ビルドして GitHub Release を作る。タグがバージョンの唯一の源。`workflow_dispatch` は
+  ビルドとテストのみ（publish しない）。
 - CodeRabbit は **base が main でない PR を自動レビューしない**（draft PR も見ない）。
   スタックした PR や draft は `@coderabbitai review` とコメントして手動で走らせる。
 - リリースの macOS バンドルは **ad-hoc 署名のみ**（Developer ID も notarize も無し）。

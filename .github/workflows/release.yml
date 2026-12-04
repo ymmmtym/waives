@@ -1,34 +1,44 @@
 name: release
 
-# Every push to main builds and tests the plugins, then publishes the bundles as
-# a GitHub Release. The tag is v<VERSION>-<sha>: VERSION comes from the built
-# revision, and the short SHA keeps one release per commit, so re-running a
-# workflow updates that release instead of creating another one.
-#
-# Bump VERSION in the same pull request when you want a new version number.
+# A pushed version tag (vMAJOR.MINOR.PATCH) builds every plugin and publishes a
+# GitHub Release. The tag is the single source of truth for the version stamped
+# into the bundles; CI passes it to CMake as -DWAIVES_VERSION.
 
 on:
   push:
-    branches: [ main ]
+    tags:
+      - 'v*.*.*'
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 'Build and test only, do not publish a release'
-        type: boolean
-        required: false
-        default: false
+    # Build and test only. Publishing happens from a version tag.
 
 permissions:
   contents: write
 
 jobs:
   plugins:
-    name: list plugins
+    name: resolve release metadata
     runs-on: ubuntu-latest
     outputs:
       plugins: ${{ steps.list.outputs.plugins }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "${REF_TYPE}" = "tag" ]; then
+            version=$(scripts/ci-version.sh "${REF_NAME}")
+          else
+            version=$(scripts/ci-version.sh)
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: Read WAIVES_PLUGINS
         id: list
@@ -58,18 +68,17 @@ jobs:
       platform: ${{ matrix.platform }}
       os: ${{ matrix.os }}
       extra_cmake_args: ${{ matrix.extra_cmake_args }}
+      version: ${{ needs.plugins.outputs.version }}
       # The bundles are handed to the publish job in the same run.
       retention_days: 1
 
   publish:
     name: publish release
-    needs: build
-    if: ${{ !inputs.dry_run }}
+    needs: [plugins, build]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
 
     steps:
-      # Needed for VERSION. checkout defaults to the triggering commit, which is
-      # also what the archives were built from.
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -87,22 +96,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plugins.outputs.version }}
         run: |
           set -euo pipefail
-
-          version="$(cat VERSION)"
-          tag="v${version}-${GITHUB_SHA::7}"
+          tag="v${VERSION}"
           echo "Publishing ${tag}"
 
           # Re-running a workflow must not fail on an existing tag.
           if gh release view "${tag}" > /dev/null 2>&1; then
             gh release upload "${tag}" dist/*.tar.gz dist/SHA256SUMS --clobber
           else
-            # --target pins the tag to the commit the archives were built from:
-            # main may have moved on while the build was running.
             gh release create "${tag}" dist/*.tar.gz dist/SHA256SUMS \
-              --target "${GITHUB_SHA}" \
-              --title "Waives ${version} (${GITHUB_SHA::7})" \
+              --verify-tag \
+              --title "Waives ${VERSION}" \
               --generate-notes
           fi
 
