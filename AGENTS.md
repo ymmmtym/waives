@@ -16,13 +16,8 @@ JUCE 製オーディオプラグインのモノレポ。このファイルは、
 | ビルド | CMake 3.22+ / Ninja |
 | バージョン | `vMAJOR.MINOR.PATCH` の git タグが唯一の源。CI は `-DWAIVES_VERSION` で渡し、ローカルは到達可能な最新のクリーンな semver タグ（無ければ `0.0.0`）を使う |
 
-いまあるプラグイン:
-
-| プラグイン | 内容 |
-|-----------|------|
-| `MyFirstMasteringEQ` | 8 バンド・ピーキング EQ（バンド単位のバイパス / ソロ、特性グラフ） |
-| `MyFirstTapeMachine` | テープ・シミュレーター（ワウ / フラッター / サチュレーション / ヒス） |
-| `MyFirstTubeAmp` | 真空管アンプ（2 段 / トーン・スタック / サグ / キャビネット） |
+いまあるプラグインは `plugins/*/` を列挙すれば分かる。概要は `README.md` の表
+（`scripts/plugin-index.sh` が `plugins/*/README.md` から生成する）を参照。
 
 ```
 CMakeLists.txt              # plugins/*/CMakeLists.txt を自動検出して configure する
@@ -32,6 +27,7 @@ shared/WaivesDsp.h          # RBJ 係数 / biquad / ノイズ（プラグイン�
 tests/TestUtilities.h       # check() などのヘッドレステスト用ヘルパ
 plugins/<Name>/
 ├── CMakeLists.txt          # そのプラグインの差分だけ
+├── README.md               # 個別の説明（root README には書かない）
 ├── Source/                 # PluginProcessor / PluginEditor / 係数計算
 ├── tests/ProcessorTest.cpp # ヘッドレステスト（ctest に登録される）
 └── benchmarks/             # 任意。処理コストの計測（ctest には入れない）
@@ -39,6 +35,7 @@ scripts/install-linux.sh    # ビルド済みプラグインを ~/.vst3 など�
 scripts/verify-macos.sh     # macOS 実機で auval / pluginval をまとめて回す
 scripts/ci-plugins.sh       # CI がビルドするプラグインを選ぶ（PR は差分、main は全部）
 scripts/ci-version.sh       # リリースタグからバージョンを解決・検証する
+scripts/plugin-index.sh     # plugins/*/README.md から root README の一覧表を生成する
 ```
 
 ---
@@ -92,7 +89,11 @@ stderr に出るだけで、`| grep error` では成功に見える。テスト�
    `scripts/ci-plugins.sh` が決める。ビルドに影響する新しいトップレベルの
    ディレクトリを足した場合は、`paths:` と `scripts/ci-plugins.sh` の
    「全プラグインをビルドする」パターンの両方に追加する。
-4. `README.md` の表・プラグイン節・「4. 信号処理」の表を更新する。
+4. `plugins/<Name>/README.md` を書く。1 行目を `# <Name> — <短い説明>` にし、
+   説明・パラメータ・プリセット・信号処理をまとめる。**root `README.md` は編集しない**。
+   一覧表は `scripts/plugin-index.sh` が `plugins/*/README.md` から生成する（main で
+   マージ後に `scripts/plugin-index.sh --write` を実行する）。こうしておくと、複数の
+   プラグイン PR が同じ README を触ってコンフリクトすることがない。
 5. `tests/ProcessorTest.cpp` を書く（下記 5 章）。
 
 形式（VST3 / CLAP / Standalone、macOS では AU）は `waives_add_plugin()` が決めるので、
