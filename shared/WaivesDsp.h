@@ -118,6 +118,18 @@ namespace waives::dsp
                           1.0 + alpha / amplitude, -2.0 * cosine, 1.0 - alpha / amplitude);
     }
 
+    // Unity-gain notch (RBJ cookbook). Used to remove a mains fundamental and
+    // its harmonics without touching the rest of the spectrum.
+    inline Coefficients notch (double sampleRate, double frequency, double q) noexcept
+    {
+        const auto omega = 2.0 * 3.14159265358979323846 * clampFrequency (sampleRate, frequency) / sampleRate;
+        const auto alpha = std::sin (omega) / (2.0 * std::max (0.05, q));
+        const auto cosine = std::cos (omega);
+
+        return normalise (1.0, -2.0 * cosine, 1.0,
+                          1.0 + alpha, -2.0 * cosine, 1.0 - alpha);
+    }
+
     // Transposed direct form II: two floats of state, so retuning it from the
     // audio thread never allocates.
     class Biquad
