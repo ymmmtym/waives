@@ -7,6 +7,8 @@
 #
 # A pull request that changes a shared build input, or whose changes cannot be
 # attributed to a plugin (for example the root CMakeLists.txt), builds everything.
+# The CI recipe files are deliberately not shared build inputs: a plugin pull
+# request that also touches them still only needs its own plugin.
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -39,9 +41,8 @@ else
     build_all=0
     while IFS= read -r file; do
         case "${file}" in
-            cmake/*|shared/*|tests/*|scripts/ci-plugins.sh|\
-            .github/workflows/build.yml|.github/workflows/_build-plugin.yml)
-                # Shared by every plugin, so rebuild all of them.
+            cmake/*|shared/*|tests/*|.github/workflows/build.yml)
+                # Shared build inputs, so rebuild all of them.
                 build_all=1
                 ;;
             plugins/*/*)
