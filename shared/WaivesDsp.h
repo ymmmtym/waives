@@ -54,6 +54,18 @@ namespace waives::dsp
                           1.0 + alpha, -2.0 * cosine, 1.0 - alpha);
     }
 
+    // Constant 0 dB peak gain, so the band level reads the input level at the
+    // centre frequency without an extra correction.
+    inline Coefficients bandPass (double sampleRate, double frequency, double q) noexcept
+    {
+        const auto omega = 2.0 * 3.14159265358979323846 * clampFrequency (sampleRate, frequency) / sampleRate;
+        const auto alpha = std::sin (omega) / (2.0 * std::max (0.05, q));
+        const auto cosine = std::cos (omega);
+
+        return normalise (alpha, 0.0, -alpha,
+                          1.0 + alpha, -2.0 * cosine, 1.0 - alpha);
+    }
+
     inline Coefficients lowShelf (double sampleRate, double frequency, double gainDb,
                                   double slope = 0.9) noexcept
     {
