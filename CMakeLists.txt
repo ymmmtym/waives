@@ -60,6 +60,8 @@ endif()
 option(WAIVES_BUILD_CLAP "Build the CLAP format" ON)
 option(WAIVES_BUILD_TESTS "Build the headless processor tests" ON)
 option(WAIVES_BUILD_BENCHMARKS "Build the manual benchmark executables" ON)
+set(WAIVES_ONLY_PLUGINS "" CACHE STRING
+    "Semicolon-separated plugins to configure; empty configures every plugin")
 
 # Precompiled juceheaders are convenient for a single-target sketch. A mono-repo
 # with several plugins needs per-target module graphs so that a Standalone and a
@@ -82,6 +84,22 @@ foreach(manifest IN LISTS waives_manifests)
     list(APPEND WAIVES_PLUGINS "${plugin}")
 endforeach()
 list(SORT WAIVES_PLUGINS)
+
+# CI builds one plugin per job. Filtering at configure time keeps the other
+# plugins' targets out of the build graph entirely; an empty value keeps the
+# local default of building everything.
+if(WAIVES_ONLY_PLUGINS)
+    foreach(requested IN LISTS WAIVES_ONLY_PLUGINS)
+        if(NOT requested IN_LIST WAIVES_PLUGINS)
+            message(FATAL_ERROR
+                "WAIVES_ONLY_PLUGINS names '${requested}', but there is no "
+                "plugins/${requested}/CMakeLists.txt")
+        endif()
+    endforeach()
+
+    set(WAIVES_PLUGINS ${WAIVES_ONLY_PLUGINS})
+    list(SORT WAIVES_PLUGINS)
+endif()
 
 foreach(plugin IN LISTS WAIVES_PLUGINS)
     add_subdirectory("plugins/${plugin}")

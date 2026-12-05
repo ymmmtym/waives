@@ -43,6 +43,15 @@ jobs:
     # so state the ceiling explicitly instead of relying on the default.
     timeout-minutes: 45
 
+    env:
+      # A per-platform, per-plugin cache is enough: GitHub scopes caches to the
+      # pull request anyway, and the same plugin is rebuilt on every push.
+      # .cache/ is already gitignored. Set the path explicitly because ccache's
+      # default differs between Linux (~/.cache) and macOS (~/Library/Caches).
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPRESS: true
+
     steps:
       - uses: actions/checkout@v4
 
@@ -56,7 +65,7 @@ jobs:
           set -uo pipefail
 
           missing=0
-          for tool in cmake ninja pkg-config g++; do
+          for tool in cmake ninja pkg-config g++ ccache; do
             command -v "$tool" > /dev/null || missing=1
           done
 
@@ -74,11 +83,23 @@ jobs:
 
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config \
+            build-essential cmake ninja-build pkg-config ccache \
             libasound2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
             libxinerama-dev libxrandr-dev libxrender-dev libxi-dev \
             libgl1-mesa-dev libglu1-mesa-dev libegl-dev libcurl4-openssl-dev
+
+      - name: Install ccache
+        if: runner.os == 'macOS'
+        run: command -v ccache > /dev/null || brew install ccache
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.cache/ccache
+          key: ccache-${{ inputs.platform }}-${{ inputs.plugin }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ inputs.platform }}-${{ inputs.plugin }}-
 
       - name: Cache JUCE download
         uses: actions/cache@v4
@@ -135,20 +156,29 @@ jobs:
       - name: Configure
         env:
           VERSION: ${{ inputs.version }}
+          PLUGIN: ${{ inputs.plugin }}
         run: |
           set -euo pipefail
           version_args=()
           if [ -n "${VERSION}" ]; then
             version_args+=("-DWAIVES_VERSION=${VERSION}")
           fi
+          # CI builds one plugin per job. Keeping the other plugins out of the
+          # configure is what stops a 1-plugin job from compiling the whole repo.
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DWAIVES_ONLY_PLUGINS="${PLUGIN}" \
+            -DWAIVES_BUILD_BENCHMARKS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             ${version_args[@]+"${version_args[@]}"} ${{ inputs.extra_cmake_args }}
 
       - name: Build
         run: cmake --build build --config Release --parallel
 
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        # --no-tests=error: with WAIVES_ONLY_PLUGINS a mis-filtered configure
+        # would otherwise register zero tests and still pass.
+        run: ctest --test-dir build -C Release --no-tests=error --output-on-failure
 
       - name: Validate VST3 (pluginval)
         env:

@@ -75,12 +75,12 @@ jobs:
             os: ubuntu-latest
           - platform: macos
             os: macos-latest
-            # Universal AU so it runs natively on both Apple silicon and Intel.
-            extra_cmake_args: '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"'
+            # Pull requests build the runner's native architecture (arm64 on
+            # macos-latest) to halve the compile time. release.yml still builds
+            # the universal bundles that ship.
 
     uses: ./.github/workflows/_build-plugin.yml
     with:
       plugin: ${{ matrix.plugin }}
       platform: ${{ matrix.platform }}
       os: ${{ matrix.os }}
-      extra_cmake_args: ${{ matrix.extra_cmake_args }}

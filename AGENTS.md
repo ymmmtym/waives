@@ -63,13 +63,15 @@ ctest --test-dir build --no-tests=error --output-on-failure
 落ちる。実行件数（`100% tests passed, 0 tests failed out of N`）も毎回読む。
 
 - `libfontconfig1-dev` が無いと configure が `juceaide` のリンクで落ちる。
-- macOS の AU は**指定したアーキテクチャの分だけ**できる。CI は universal
-  （`-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`）で作るので、ローカルでも同じものを
-  作りたいときはこの指定を付ける。省略すると実行中の Mac のアーキテクチャのみになる。
+- macOS の AU は**指定したアーキテクチャの分だけ**できる。PR の CI は runner の
+  ネイティブ（`macos-latest` は arm64）だけをビルドし、release は universal
+  （`-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`）を作る。ローカルで universal が
+  欲しいときはこの指定を付ける。省略すると実行中の Mac のアーキテクチャのみになる。
 - JUCE は初回 configure で `.cache/fetchcontent/` に入る（`build/` を消しても再取得しない）。
 - 出力は `build/plugins/<Name>/<Target>_artefacts/Release/{VST3,CLAP,Standalone,AU}/`。
 - オプション: `-DWAIVES_BUILD_CLAP=OFF`、`-DWAIVES_BUILD_TESTS=OFF`、
-  `-DWAIVES_BUILD_BENCHMARKS=OFF`。
+  `-DWAIVES_BUILD_BENCHMARKS=OFF`、`-DWAIVES_ONLY_PLUGINS=MyFirstChorus`（指定した
+  プラグインだけを configure する。CI は 1 job 1 プラグインでこれを使う）。
 
 **ビルドが本当に走ったかを確認する。** `cmake` が PATH に無いと "command not found" が
 stderr に出るだけで、`| grep error` では成功に見える。テストは実行ファイルの
