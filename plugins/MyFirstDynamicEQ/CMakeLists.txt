@@ -9,7 +9,7 @@ waives_add_plugin(MyFirstDynamicEQ
     COMPANY_NAME      "MyAudioLab"
     BUNDLE_ID         "com.myaudiolab.myfirstdynamiceq"
     MANUFACTURER_CODE Myau
-    PLUGIN_CODE       Mfde
+    PLUGIN_CODE       Mfdq
     DESCRIPTION       "Level-dependent bell EQ for taming resonances and harshness"
     CLAP_ID           "com.myaudiolab.myfirstdynamiceq"
     CLAP_FEATURES     audio-effect eq compressor stereo
