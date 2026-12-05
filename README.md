@@ -964,18 +964,15 @@ waives_add_plugin_tests(MySecondPluginTests
 
 `PLUGIN_CODE` が重複していると configure 時にエラーで止まる（AU の識別子なので重複不可）。
 
-### 4. ルートの `CMakeLists.txt` に登録する
+### 4. 追加するだけでビルド対象になる
 
-```cmake
-set(WAIVES_PLUGINS
-    MyFirstMasteringEQ
-    MySecondPlugin)      # ← 追加
-```
+`plugins/<Name>/CMakeLists.txt` があれば、CMake / CI / release が自動で検出する。
+root `CMakeLists.txt` の一覧更新は不要。
 
 ### 5. CI は自動で対象を決める
 
-`WAIVES_PLUGINS` に登録すれば、pull request では変更したプラグインだけ、main への
-push では全プラグインを CI がビルドする（判定は `scripts/ci-plugins.sh`）。
+pull request では変更したプラグインだけ、main への push / release では全プラグインを
+CI がビルドする（判定は `scripts/ci-plugins.sh`）。
 workflow にプラグイン名を書く必要はない。
 
 ### 6. テストを書く
