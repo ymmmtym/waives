@@ -735,6 +735,7 @@ clap-validator validate \
 | `WAIVES_BUILD_CLAP` | `ON` | CLAP 形式をビルドする |
 | `WAIVES_BUILD_TESTS` | `ON` | ヘッドレステストをビルドする |
 | `WAIVES_BUILD_BENCHMARKS` | `ON` | 手動実行のベンチマークをビルドする（`ctest` には登録しない） |
+| `WAIVES_ONLY_PLUGINS` | 空 | 指定したプラグインだけを configure / build する（CI は 1 job 1 プラグイン） |
 
 出力形式は `cmake/WaivesPlugin.cmake` の `waives_add_plugin()` が決める
 （Linux: `VST3 Standalone`、macOS では `if(APPLE)` で `AU` が追加される）。
