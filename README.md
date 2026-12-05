@@ -15,6 +15,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | ステレオリンクのバスコンプレッサー（ソフトニー / メイクアップ / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstChorus`](plugins/MyFirstChorus/) | ステレオ・コーラス（直角位相 LFO / フィードバック / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstNoiseGate`](plugins/MyFirstNoiseGate/) | ノイズゲート（ヒステリシス / ホールド / 検出用 HPF） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstTransientShaper`](plugins/MyFirstTransientShaper/) | トランジェント・シェイパー（アタック / サステイン / 検出窓） | VST3 / CLAP / Standalone / AU |
 
 ```
 plugins/<PluginName>/
@@ -388,6 +389,52 @@ DAW のプリセットメニュー（`getNumPrograms()` / `setCurrentProgram()`�
 指定時間だけ開いたままにすること、左右リンク、両方のバイパス経路、メーターの
 ピークホールド、パラメータの text 往復、状態の保存・復元、エディタのノブを確認している。
 
+### MyFirstTransientShaper — トランジェント・シェイパー
+
+`plugins/MyFirstTransientShaper/`。ドラムやベースの「アタックの強さ」と「余韻の量」を、
+音量そのものを変えずに調整するエフェクト。コンプレッサーとは違い、レベルの大きさでは
+なく「音の立ち上がりか、減衰か」を見てゲインを動かす。
+
+```
+入力
+  → パワー包絡（速い 8 ms / 遅い DETECT）
+  → 過渡成分 (fast - slow) / slow（-1 – +1 にクランプ）
+  → ATTACK（正のとき）/ SUSTAIN（負のとき）を dB で掛ける
+  → 1 ms スムージング
+  → OUTPUT
+  → MIX（ドライとクロスフェード）
+  → 出力
+```
+
+- **2 つの包絡はどちらも信号のパワー（二乗）を平滑化**します。同じ定常音なら両者が
+  同じ値に落ち着くので、サイン波を「アタック」と誤検出しません
+- 立ち上がりでは速い包絡が先に上がるので過渡成分が正になり、**ATTACK** が掛かります。
+  減衰では速い包絡が先に下がるので負になり、**SUSTAIN** が掛かります
+- **DETECT** は「どこまでを余韻とみなすか」の時定数です。長くすると遅い包絡が
+  なかなか追いつかず、アタックが長く出ます。速い包絡（8 ms）より短くすると
+  過渡成分が負に振れ、アタックは掛からなくなります
+- ゲインは 1 ms の 1 ポールで均すので、検出が無音フロアをまたいでもクリックしません
+- ステレオリンクなので、片側だけのヒットでも定位が動きません
+- レイテンシは 0 サンプル。ミックスとホスト側バイパス（`processBlockBypassed()`）は
+  サンプル単位で揃ったドライへクロスフェードします
+
+#### パラメータ
+
+| 表示名 | ID | 範囲 | デフォルト | 説明 |
+|--------|-----|------|-----------|------|
+| Attack | `attack` | -24 – +24 dB | +6 dB | 立ち上がりを強調 / 抑制する量 |
+| Sustain | `sustain` | -24 – +24 dB | 0 dB | 余韻を強調 / 抑制する量 |
+| Detect | `detect` | 5 – 200 ms | 40 ms | 余韻とみなす長さ（遅い包絡の時定数） |
+| Output | `output` | -24 – +12 dB | 0 dB | 整形後の出力ゲイン |
+| Mix | `mix` | 0 – 100 % | 100 % | ドライと整形音のブレンド |
+| Bypass | `bypass` | off / on | off | 20 ms クロスフェード付きの素通し |
+
+ヘッドレステストは、0 dB 設定が bit-exact な素通しになること、定常音が過渡と
+みなされないこと、ATTACK の増減がヒットの最初の 10 ms を動かすこと、DETECT が
+長いほどアタックが出ること、SUSTAIN が減衰を持ち上げること、ミックス 0 %、
+両方のバイパス経路、左右リンク、メーターのピークホールド、出力トリム、
+パラメータの text 往復、状態の保存・復元、エディタのノブを確認している。
+
 ## 環境
 
 | 項目 | 内容 |
@@ -678,6 +725,20 @@ Logic は起動時に AU を再スキャンする。出てこない場合は Log
 
 `processBlock()` 内で確保するものは無い。検出用フィルタは `prepareToPlay()` で
 作った固定サイズの `std::array` で、係数の更新は `std::array<float,5>` の代入だけ。
+
+### MyFirstTransientShaper
+
+| 項目 | 内容 |
+|------|------|
+| 検出 | 左右の `abs()` の大きい方を二乗し、速い包絡（8 ms）と遅い包絡（DETECT）で平滑化。過渡成分は `(fast - slow) / slow` を -1 – +1 にクランプ |
+| ゲイン計算 | 過渡成分が正なら `ATTACK × 過渡成分`、負なら `SUSTAIN × -過渡成分`。dB で計算して線形に戻す |
+| 包絡 | 対称な 1 ポール（アタックとリリースが同じ係数）。定常音で両者が一致するので、波形のピークと平均の差で誤検出しない |
+| スムージング | 整形ゲインは 1 ms の 1 ポール、Output と Mix は `juce::SmoothedValue`（20 ms） |
+| レイテンシ | 0 サンプル |
+| バイパス | 遅延が無いので、Mix を 0 にするクロスフェードがそのまま時間整合する。`processBlockBypassed()` も同じ経路 |
+| メーター | `std::atomic<float>` のピークホールド。読むたびに 0 へ exchange する |
+
+`processBlock()` 内で確保するものは無い。状態は `float` 3 つと `std::atomic` だけ。
 
 ## 5. テスト
 

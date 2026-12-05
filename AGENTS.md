@@ -23,6 +23,7 @@ JUCE 製オーディオプラグインのモノレポ。このファイルは、
 | `MyFirstMasteringEQ` | 8 バンド・ピーキング EQ（バンド単位のバイパス / ソロ、特性グラフ） |
 | `MyFirstTapeMachine` | テープ・シミュレーター（ワウ / フラッター / サチュレーション / ヒス） |
 | `MyFirstTubeAmp` | 真空管アンプ（2 段 / トーン・スタック / サグ / キャビネット） |
+| `MyFirstTransientShaper` | トランジェント・シェイパー（アタック / サステイン / 検出窓） |
 
 ```
 CMakeLists.txt              # plugins/*/CMakeLists.txt を自動検出して configure する
