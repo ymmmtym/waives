@@ -96,6 +96,16 @@ namespace waives::dsp
                           (amplitude + 1.0) - (amplitude - 1.0) * cosine - twoRootAmplitudeAlpha);
     }
 
+    inline Coefficients allPass (double sampleRate, double frequency, double q) noexcept
+    {
+        const auto omega = 2.0 * 3.14159265358979323846 * clampFrequency (sampleRate, frequency) / sampleRate;
+        const auto alpha = std::sin (omega) / (2.0 * std::max (0.05, q));
+        const auto cosine = std::cos (omega);
+
+        return normalise (1.0 - alpha, -2.0 * cosine, 1.0 + alpha,
+                          1.0 + alpha, -2.0 * cosine, 1.0 - alpha);
+    }
+
     inline Coefficients bell (double sampleRate, double frequency, double gainDb,
                               double q) noexcept
     {
