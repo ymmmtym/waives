@@ -145,10 +145,26 @@ jobs:
             ${version_args[@]+"${version_args[@]}"} ${{ inputs.extra_cmake_args }}
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        env:
+          PLUGIN: ${{ inputs.plugin }}
+        run: |
+          set -euo pipefail
+          # The matrix already fans the plugins out, so each job only needs its
+          # own targets. Building the whole tree here compiled every plugin in
+          # every job and pushed the 45 minute ceiling.
+          targets=("${PLUGIN}_VST3" "${PLUGIN}_CLAP" "${PLUGIN}_Standalone" "${PLUGIN}Tests")
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            targets+=("${PLUGIN}_AU")
+          fi
+          cmake --build build --config Release --parallel --target "${targets[@]}"
 
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        env:
+          PLUGIN: ${{ inputs.plugin }}
+        run: |
+          set -euo pipefail
+          ctest --test-dir build -C Release -R "^${PLUGIN}Tests$" \
+            --no-tests=error --output-on-failure
 
       - name: Validate VST3 (pluginval)
         env:
