@@ -10,9 +10,10 @@ namespace
 
     constexpr double rampSeconds = 0.02;
 
-    // Linear width of the knee: the curve leaves the straight line `threshold -
-    // knee` and reaches the ceiling at `threshold + knee`. It can never be wider
-    // than the threshold itself, or the curve would have to bend below zero.
+    // Linear half-width of the knee (K). The curve transitions from identity to
+    // ceiling over [threshold - K, threshold + K] in linear amplitude space. K
+    // is the linear distance from the threshold to (threshold + kneeDb), capped
+    // at the threshold so the lower bound never goes below zero.
     float kneeWidthFor (float thresholdDb, float kneeDb) noexcept
     {
         const auto ceiling = juce::Decibels::decibelsToGain (thresholdDb);
