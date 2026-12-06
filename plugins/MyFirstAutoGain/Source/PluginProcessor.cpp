@@ -169,6 +169,7 @@ void MyFirstAutoGainAudioProcessor::processBlockBypassed (juce::AudioBuffer<floa
 void MyFirstAutoGainAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                      bool forceBypass)
 {
+    const juce::ScopedNoDenormals noDenormals;
     const auto numSamples = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 
