@@ -5,8 +5,10 @@
 
 namespace
 {
-    // The second argument is the host's maximum string length; unused here.
-    juce::String formatDecibels (float db, int) { return juce::String (db, 1) + " dB"; }
+    juce::String formatDecibels (float db, [[maybe_unused]] int maxLength)
+    {
+        return juce::String (db, 1) + " dB";
+    }
 
     juce::String bandName (std::size_t band)
     {
