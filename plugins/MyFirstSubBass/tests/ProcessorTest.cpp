@@ -260,7 +260,10 @@ int main()
 
         processAll (processor, buffer);
 
-        check (buffersMatch (buffer, juce::AudioBuffer<float> (2, buffer.getNumSamples())),
+        juce::AudioBuffer<float> silence (2, buffer.getNumSamples());
+        silence.clear();
+
+        check (buffersMatch (buffer, silence),
                "silence in stays silent out");
     }
 
