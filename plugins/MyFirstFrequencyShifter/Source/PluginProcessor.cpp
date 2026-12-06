@@ -147,7 +147,8 @@ void MyFirstFrequencyShifterAudioProcessor::prepareToPlay (double sampleRate, in
     smoothedOutputGain.reset (sampleRate, rampSeconds);
 
     // A session saved with the bypass engaged starts silent, so the first block
-    // does not ramp down from the shifted signal.
+    // does not ramp down from the shifted signal. getRawParameterValue() returns
+    // the real value: Mix is 0..100 %, Output is -24..24 dB.
     smoothedMix.setCurrentAndTargetValue (bypassParameter->load() > 0.5f
                                               ? 0.0f
                                               : mixParameter->load() * 0.01f);
@@ -228,6 +229,7 @@ void MyFirstFrequencyShifterAudioProcessor::processInternal (juce::AudioBuffer<f
 
     const auto bypassed = forceBypass || bypassParameter->load() > 0.5f;
 
+    // Real values from getRawParameterValue(): Mix 0..100 %, Output -24..24 dB.
     smoothedMix.setTargetValue (bypassed ? 0.0f : mixParameter->load() * 0.01f);
     smoothedOutputGain.setTargetValue (
         juce::Decibels::decibelsToGain (outputParameter->load()));

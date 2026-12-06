@@ -368,6 +368,8 @@ int main()
         MyFirstFrequencyShifterAudioProcessor restored;
         restored.setStateInformation (state.getData(), (int) state.getSize());
 
+        // getRawParameterValue() returns the real value, not the 0..1 normalised
+        // value, so compare against the parameter's own units.
         const auto value = [&restored] (const char* id)
         {
             return restored.getValueTreeState().getRawParameterValue (id)->load();
