@@ -21,6 +21,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstExciter`](plugins/MyFirstExciter/) | スプリットバンド・ハーモニック・エキサイター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFlanger`](plugins/MyFirstFlanger/) | ステレオ・フランジャー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstGainUtility`](plugins/MyFirstGainUtility/) | ゲイン・ユーティリティ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstHarmonizer`](plugins/MyFirstHarmonizer/) | 2 声のグラニュラー・ハーモナイザー（独立した音程 / レベル） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLimiter`](plugins/MyFirstLimiter/) | ルックアヘッド・リミッター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLoudnessMeter`](plugins/MyFirstLoudnessMeter/) | ラウドネスメーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
