@@ -123,6 +123,7 @@ void MyFirstMonoMakerAudioProcessor::processBlockBypassed (juce::AudioBuffer<flo
 void MyFirstMonoMakerAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                       bool forceBypass)
 {
+    const juce::ScopedNoDenormals noDenormals;
     const auto numSamples  = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 
