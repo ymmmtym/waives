@@ -55,7 +55,9 @@ namespace
     // its peaks.
     constexpr float envelopeRelease = 0.9999f;
 
-    // One-pole fade for the silence gate, about 20 ms at 48 kHz.
+    // One-pole fade for the silence gate (about 20 ms at 48 kHz). The gate
+    // only starts closing once the envelope release (~1.8 s) falls below the
+    // crossing threshold.
     constexpr float gateSmoothing = 0.001f;
 }
 
@@ -117,8 +119,10 @@ void MyFirstSubBassAudioProcessor::prepareToPlay (double sampleRate, int samples
         juce::Decibels::decibelsToGain (levelParameter->load()));
 
     smoothedMix.reset (sampleRate, 0.02);
-    smoothedMix.setCurrentAndTargetValue (
-        bypassParameter->load() > 0.5f ? 0.0f : mixParameter->load() * 0.01f);
+    smoothedMix.setCurrentAndTargetValue (mixParameter->load() * 0.01f);
+
+    smoothedBypass.reset (sampleRate, 0.02);
+    smoothedBypass.setCurrentAndTargetValue (bypassParameter->load() > 0.5f ? 1.0f : 0.0f);
 
     focusFrequency = -1.0f;
     applyCoefficients (focusParameter->load());
@@ -209,7 +213,8 @@ void MyFirstSubBassAudioProcessor::processInternal (juce::AudioBuffer<float>& bu
     smoothedLevel.setTargetValue (juce::Decibels::decibelsToGain (levelParameter->load()));
 
     const auto bypassed = forceBypass || bypassParameter->load() > 0.5f;
-    smoothedMix.setTargetValue (bypassed ? 0.0f : mixParameter->load() * 0.01f);
+    smoothedMix.setTargetValue (mixParameter->load() * 0.01f);
+    smoothedBypass.setTargetValue (bypassed ? 1.0f : 0.0f);
 
     const auto processedChannels = juce::jmin (numChannels, (int) detectorFilters.size());
 
@@ -218,8 +223,9 @@ void MyFirstSubBassAudioProcessor::processInternal (juce::AudioBuffer<float>& bu
         if (sample % coefficientInterval == 0)
             applyCoefficients (focus);
 
-        const auto level = smoothedLevel.getNextValue();
-        const auto mix   = smoothedMix.getNextValue();
+        const auto level     = smoothedLevel.getNextValue();
+        const auto mix       = smoothedMix.getNextValue();
+        const auto bypassMix = smoothedBypass.getNextValue();
 
         for (int channel = 0; channel < processedChannels; ++channel)
         {
@@ -249,9 +255,10 @@ void MyFirstSubBassAudioProcessor::processInternal (juce::AudioBuffer<float>& bu
             const auto sub = subFiltersB[index].processSample (
                 subFiltersA[index].processSample (square));
 
-            // With mix at 0 the added term is exactly zero, so the output is a
-            // bit-exact copy of the input (bypass included).
-            buffer.setSample (channel, sample, dry + mix * level * sub);
+            // At mix 0 the wet term is exactly the dry input; the bypass ramp
+            // then crossfades the whole output to that same dry signal.
+            const auto wet = dry + mix * level * sub;
+            buffer.setSample (channel, sample, wet + bypassMix * (dry - wet));
         }
     }
 }

@@ -202,7 +202,9 @@ void MyFirstSubBassAudioProcessorEditor::updateInfoLabel()
 void MyFirstSubBassAudioProcessorEditor::drawFocusBand (juce::Graphics& g,
                                                         juce::Rectangle<int> area) const
 {
-    const auto focus = (float) knobs[0].slider.getValue();
+    const auto focus = processorRef.getValueTreeState()
+                           .getRawParameterValue (ParamIDs::focus)
+                           ->load();
     const auto edge  = frequencyToX (focus, area);
     const auto half  = frequencyToX (focus * 0.5f, area);
 

@@ -79,6 +79,7 @@ private:
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedLevel;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedMix;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedBypass;
 
     // The detector low-pass keeps the flip-flop locked to the bass, and the two
     // output stages (24 dB/oct together) turn its square into a usable sine.
