@@ -235,10 +235,6 @@ void MyFirstAutoWahAudioProcessor::processInternal (juce::AudioBuffer<float>& bu
 
     const auto maxFilteredChannels = (int) filters.size();
 
-    // Force the first chunk to install fresh coefficients for this block.
-    lastCutoff = -1.0f;
-    lastQ = -1.0f;
-
     float cutoff = baseFrequency;
 
     for (int sample = 0; sample < numSamples; ++sample)
