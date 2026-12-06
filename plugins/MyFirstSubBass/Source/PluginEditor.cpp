@@ -115,7 +115,12 @@ MyFirstSubBassAudioProcessorEditor::MyFirstSubBassAudioProcessorEditor (
         attachments[index] = std::make_unique<SliderAttachment> (apvts, spec.parameterID,
                                                                  knob.slider);
 
-        knob.slider.onValueChange = [this] { repaint (displayArea (getLocalBounds())); };
+        juce::Component::SafePointer<MyFirstSubBassAudioProcessorEditor> safeThis (this);
+        knob.slider.onValueChange = [safeThis]
+        {
+            if (safeThis != nullptr)
+                safeThis->repaint (displayArea (safeThis->getLocalBounds()));
+        };
     }
 
     bypassButton.setColour (juce::ToggleButton::textColourId, textPrimary);

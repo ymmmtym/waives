@@ -50,7 +50,7 @@ namespace
     // Crossings below this level are noise, not a note.
     constexpr float crossingThreshold = 1.0e-4f;
 
-    // Envelope release: about 200 ms at 48 kHz, so the flip-flop keeps running
+    // Envelope release: about 1.8 s at 48 kHz, so the flip-flop keeps running
     // through the zero crossings of a low note instead of dropping out between
     // its peaks.
     constexpr float envelopeRelease = 0.9999f;
