@@ -40,7 +40,7 @@ private:
     juce::Label statusLabel;
     juce::Label infoLabel;
 
-    // Rate, depth, spread, mix.
+    // Rate, depth, centre, mix.
     std::array<Knob, 4> knobs;
 
     juce::Label divisionLabel;

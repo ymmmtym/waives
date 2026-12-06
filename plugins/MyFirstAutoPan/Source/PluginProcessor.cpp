@@ -51,7 +51,10 @@ MyFirstAutoPanAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::rate, versionHint }, "Rate",
         makeLogRange (0.02f, 10.0f, 0.5f), 0.5f,
         juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction ([] (float value, int maxLength)
+            {
+                return formatHertz (value, maxLength);
+            })));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::sync, versionHint }, "Sync", false));
@@ -68,19 +71,28 @@ MyFirstAutoPanAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::depth, versionHint }, "Depth",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 60.0f,
         juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction ([] (float value, int maxLength)
+            {
+                return formatPercent (value, maxLength);
+            })));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::centre, versionHint }, "Center",
         juce::NormalisableRange<float> { -100.0f, 100.0f, 0.1f }, 0.0f,
         juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction ([] (float value, int maxLength)
+            {
+                return formatPercent (value, maxLength);
+            })));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::mix, versionHint }, "Mix",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 100.0f,
         juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction ([] (float value, int maxLength)
+            {
+                return formatPercent (value, maxLength);
+            })));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::bypass, versionHint }, "Bypass", false));

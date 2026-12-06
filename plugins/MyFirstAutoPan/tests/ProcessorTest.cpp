@@ -159,7 +159,7 @@ int main()
 
     //==========================================================================
     // A 1 Hz sweep on a DC input exposes the gain law directly: at the quarter
-    // cycle the image is hard left, at three quarters it is hard right.
+    // cycle the image is hard right, at three quarters it is hard left.
     {
         MyFirstAutoPanAudioProcessor processor;
         setParameterValue (processor, ParamIDs::depth, 100.0f);
@@ -178,11 +178,11 @@ int main()
 
         check (std::abs (buffer.getSample (0, 12000)) < 0.02f
                    && std::abs (buffer.getSample (1, 12000) - fullGain) < 0.02f,
-               "a quarter cycle in the image is hard left");
+               "a quarter cycle in the image is hard right");
 
         check (std::abs (buffer.getSample (0, 36000) - fullGain) < 0.02f
                    && std::abs (buffer.getSample (1, 36000)) < 0.02f,
-               "three quarters in the image is hard right");
+               "three quarters in the image is hard left");
 
         check (largestPowerError (buffer, 2.0f * inputLevel * inputLevel) < 1.0e-4f,
                "the pan law keeps the power constant through the sweep");
