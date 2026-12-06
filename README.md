@@ -37,6 +37,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstTransientShaper`](plugins/MyFirstTransientShaper/) | トランジェント・シェイパー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTremolo`](plugins/MyFirstTremolo/) | ステレオ・トレモロ / オートパン | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstWavefolder`](plugins/MyFirstWavefolder/) | アンチエイリアス付きウェーブフォルダー | VST3 / CLAP / Standalone / AU |
 <!-- WAIVES_PLUGIN_INDEX:END -->
 
 ```
