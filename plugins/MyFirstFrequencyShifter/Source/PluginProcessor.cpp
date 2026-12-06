@@ -99,20 +99,29 @@ MyFirstFrequencyShifterAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::offset, versionHint }, "Offset",
         juce::NormalisableRange<float> { -500.0f, 500.0f, 1.0f }, 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)
+            .withStringFromValueFunction ([] (float value, int maxLength)
+            {
+                return formatHertz (value, maxLength);
+            })
             .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::mix, versionHint }, "Mix",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 100.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction ([] (float value, int maxLength)
+            {
+                return formatPercent (value, maxLength);
+            })));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::output, versionHint }, "Output",
         juce::NormalisableRange<float> { -24.0f, 24.0f, 0.1f }, 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")
-            .withStringFromValueFunction (formatDecibels)));
+            .withStringFromValueFunction ([] (float value, int maxLength)
+            {
+                return formatDecibels (value, maxLength);
+            })));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::bypass, versionHint }, "Bypass", false));
@@ -147,13 +156,14 @@ void MyFirstFrequencyShifterAudioProcessor::prepareToPlay (double sampleRate, in
     smoothedOutputGain.reset (sampleRate, rampSeconds);
 
     // A session saved with the bypass engaged starts silent, so the first block
-    // does not ramp down from the shifted signal. getRawParameterValue() returns
-    // the real value: Mix is 0..100 %, Output is -24..24 dB.
+    // does not ramp down from the shifted signal.
+    const auto mixPercent = mixParameter->load();   // real value, 0..100
+    const auto outputDb   = outputParameter->load(); // real value, -24..24 dB
+
     smoothedMix.setCurrentAndTargetValue (bypassParameter->load() > 0.5f
                                               ? 0.0f
-                                              : mixParameter->load() * 0.01f);
-    smoothedOutputGain.setCurrentAndTargetValue (
-        juce::Decibels::decibelsToGain (outputParameter->load()));
+                                              : mixPercent * 0.01f);
+    smoothedOutputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outputDb));
 
     hilbertKernel = designHilbertKernel();
 
@@ -229,10 +239,11 @@ void MyFirstFrequencyShifterAudioProcessor::processInternal (juce::AudioBuffer<f
 
     const auto bypassed = forceBypass || bypassParameter->load() > 0.5f;
 
-    // Real values from getRawParameterValue(): Mix 0..100 %, Output -24..24 dB.
-    smoothedMix.setTargetValue (bypassed ? 0.0f : mixParameter->load() * 0.01f);
-    smoothedOutputGain.setTargetValue (
-        juce::Decibels::decibelsToGain (outputParameter->load()));
+    const auto mixPercent = mixParameter->load();    // real value, 0..100
+    const auto outputDb   = outputParameter->load(); // real value, -24..24 dB
+
+    smoothedMix.setTargetValue (bypassed ? 0.0f : mixPercent * 0.01f);
+    smoothedOutputGain.setTargetValue (juce::Decibels::decibelsToGain (outputDb));
 
     const auto shiftHz = shiftParameter->load();
     const auto offsetHz = offsetParameter->load();
