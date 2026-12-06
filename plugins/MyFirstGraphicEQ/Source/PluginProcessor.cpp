@@ -5,6 +5,7 @@
 
 namespace
 {
+    // The second argument is the host's maximum string length; unused here.
     juce::String formatDecibels (float db, int) { return juce::String (db, 1) + " dB"; }
 
     juce::String bandName (std::size_t band)
@@ -154,6 +155,8 @@ void MyFirstGraphicEQAudioProcessor::processBlockBypassed (juce::AudioBuffer<flo
                                                            juce::MidiBuffer& midiMessages)
 {
     juce::ignoreUnused (midiMessages);
+    // The repo rule is a 20 ms crossfade to the latency-aligned dry, not an
+    // immediate switch; these filters add no latency, so the dry is the input.
     processInternal (buffer, true);
 }
 
