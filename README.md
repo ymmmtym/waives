@@ -11,6 +11,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | プラグイン | 内容 | 形式 |
 |-----------|------|------|
 | [`MyFirstAutoFilter`](plugins/MyFirstAutoFilter/) | オートフィルター | VST3 / CLAP / Standalone / AU |
+| [`MyFirstAutoWah`](plugins/MyFirstAutoWah/) | エンベロープ追従オートワウ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBitCrusher`](plugins/MyFirstBitCrusher/) | ビットクラッシャー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBusCompressor`](plugins/MyFirstBusCompressor/) | ステレオリンクのバスコンプレッサー（ソフトニー / メイクアップ / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstChorus`](plugins/MyFirstChorus/) | ステレオ・コーラス（直角位相 LFO / フィードバック / ミックス） | VST3 / CLAP / Standalone / AU |
