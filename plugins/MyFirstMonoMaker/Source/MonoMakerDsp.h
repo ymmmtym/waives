@@ -52,13 +52,15 @@ namespace waives::monomaker
             the state so a knob move does not click. */
         void setParameters (double frequencyHz, Slope newSlope) noexcept
         {
-            if (newSlope != slope)
+            const auto slopeChanged = newSlope != slope;
+
+            if (slopeChanged)
             {
                 slope = newSlope;
                 reset();
             }
 
-            if (std::abs (frequencyHz - lastFrequency) < 0.01)
+            if (! slopeChanged && std::abs (frequencyHz - lastFrequency) < 0.01)
                 return;
 
             lastFrequency = frequencyHz;

@@ -24,7 +24,6 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstLimiter`](plugins/MyFirstLimiter/) | ルックアヘッド・リミッター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLoudnessMeter`](plugins/MyFirstLoudnessMeter/) | ラウドネスメーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
-| [`MyFirstMonoMaker`](plugins/MyFirstMonoMaker/) | ベースのモノメイカー（LR スプリット / バンドモニター） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultibandCompressor`](plugins/MyFirstMultibandCompressor/) | 3 バンド・コンプレッサー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstNoiseGate`](plugins/MyFirstNoiseGate/) | ノイズゲート（ヒステリシス / ホールド / 検出用 HPF） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstPhaser`](plugins/MyFirstPhaser/) | フェイザー | VST3 / CLAP / Standalone / AU |
