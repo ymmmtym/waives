@@ -193,12 +193,12 @@ int main()
     // The bypass parameter and the host bypass are separate code paths.
     {
         MyFirstAutoGainAudioProcessor processor;
+        setParameterValue (processor, ParamIDs::bypass, 1.0f);
         prepare (processor);
 
         setParameterValue (processor, ParamIDs::target, -18.0f);
         setParameterValue (processor, ParamIDs::maxGain, 24.0f);
         setParameterValue (processor, ParamIDs::gate, -90.0f);
-        setParameterValue (processor, ParamIDs::bypass, 1.0f);
 
         auto buffer = makeSine (440.0, 0.5, 0.1f);
         const auto reference = buffer;
