@@ -14,12 +14,20 @@ namespace
 
     juce::String formatHertz (float hertz, int)
     {
-        // The unit is chosen after rounding: 0.9999 Hz would print as
-        // "1000 mHz", which parses back as 1 Hz and prints as "1.00 Hz".
-        if (hertz >= 0.9995f)
+        // Choose the unit from the value the text will actually show: a
+        // displayed "999.5 mHz" parses back as 1 Hz and would switch units.
+        const auto milliHertz = hertz * 1000.0f;
+        const auto shownMilliHertz = std::round (milliHertz * 10.0f) / 10.0f;
+
+        if (shownMilliHertz >= 999.5f)
             return juce::String (hertz, 2) + " Hz";
 
-        return juce::String (hertz * 1000.0f, 0) + " mHz";
+        auto text = juce::String (shownMilliHertz, 1);
+
+        if (text.endsWith (".0"))
+            text = text.dropLastCharacters (2);
+
+        return text + " mHz";
     }
 
     float parseHertz (const juce::String& text)
