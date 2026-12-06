@@ -275,7 +275,7 @@ int main()
         // At 2 Hz the quarter cycle lands on sample 6000.
         check (std::abs (buffer.getSample (0, 6000)) < 0.02f
                    && std::abs (buffer.getSample (1, 6000) - 0.5f * juce::MathConstants<float>::sqrt2) < 0.02f,
-               "the tempo-synced sweep reaches the hard-left point on the beat");
+               "the tempo-synced sweep reaches the hard-right point on the beat");
 
         processor.setPlayHead (nullptr);
     }
