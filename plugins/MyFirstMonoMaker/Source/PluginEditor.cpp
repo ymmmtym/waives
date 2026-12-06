@@ -128,6 +128,10 @@ MyFirstMonoMakerAudioProcessorEditor::MyFirstMonoMakerAudioProcessorEditor (
         addAndMakeVisible (choice.label);
         addAndMakeVisible (choice.box);
 
+        if (auto* parameter = dynamic_cast<juce::AudioParameterChoice*> (
+                apvts.getParameter (spec.parameterID)))
+            choice.box.addItemList (parameter->getAllValueStrings(), 1);
+
         comboAttachments[index] = std::make_unique<ComboBoxAttachment> (apvts, spec.parameterID,
                                                                         choice.box);
     }
