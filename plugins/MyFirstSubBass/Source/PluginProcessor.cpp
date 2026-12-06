@@ -191,6 +191,7 @@ void MyFirstSubBassAudioProcessor::processBlockBypassed (juce::AudioBuffer<float
 void MyFirstSubBassAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                     bool forceBypass)
 {
+    const juce::ScopedNoDenormals noDenormals;
     const auto numSamples  = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 
