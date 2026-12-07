@@ -142,6 +142,8 @@ MyFirstMidSideEQAudioProcessorEditor::MyFirstMidSideEQAudioProcessorEditor (
 
         // Double click returns the knob to the parameter's own default, so the
         // shortcut and the session state can never disagree.
+        // getParameter() returns a RangedAudioParameter, which has
+        // convertFrom0to1() and getDefaultValue(); the slider range is 0..1.
         if (auto* parameter = apvts.getParameter (spec.parameterID))
             knob.slider.setDoubleClickReturnValue (
                 true, parameter->convertFrom0to1 (parameter->getDefaultValue()));
@@ -152,7 +154,12 @@ MyFirstMidSideEQAudioProcessorEditor::MyFirstMidSideEQAudioProcessorEditor (
         attachments[index] = std::make_unique<SliderAttachment> (apvts, spec.parameterID,
                                                                  knob.slider);
 
-        knob.slider.onValueChange = [this] { repaint (responseArea (getLocalBounds())); };
+        juce::Component::SafePointer<MyFirstMidSideEQAudioProcessorEditor> safeThis (this);
+        knob.slider.onValueChange = [safeThis]
+        {
+            if (safeThis != nullptr)
+                safeThis->repaint (responseArea (safeThis->getLocalBounds()));
+        };
     }
 
     bypassButton.setColour (juce::ToggleButton::textColourId, textPrimary);

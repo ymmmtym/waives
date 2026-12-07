@@ -63,7 +63,10 @@ MyFirstMidSideEQAudioProcessor::createParameterLayout()
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { id, 1 }, name, gainRange, 0.0f,
             juce::AudioParameterFloatAttributes().withLabel ("dB")
-                .withStringFromValueFunction (formatDecibels)));
+                .withStringFromValueFunction ([] (float value, int maxLength)
+                {
+                    return formatDecibels (value, maxLength);
+                })));
     };
 
     addGain (ParamIDs::midLow, "Mid Low");
@@ -76,8 +79,14 @@ MyFirstMidSideEQAudioProcessor::createParameterLayout()
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { id, 1 }, name, makeLogRange (100.0f, 8000.0f, 1000.0f), 1000.0f,
             juce::AudioParameterFloatAttributes()
-                .withStringFromValueFunction (formatHertz)
-                .withValueFromStringFunction (parseHertz)));
+                .withStringFromValueFunction ([] (float value, int maxLength)
+                {
+                    return formatHertz (value, maxLength);
+                })
+                .withValueFromStringFunction ([] (const juce::String& text)
+                {
+                    return parseHertz (text);
+                })));
     };
 
     addFrequency (ParamIDs::midFrequency, "Mid Frequency");
@@ -87,7 +96,10 @@ MyFirstMidSideEQAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::output, versionHint }, "Output",
         juce::NormalisableRange<float> { -12.0f, 12.0f, 0.01f }, 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")
-            .withStringFromValueFunction (formatDecibels)));
+            .withStringFromValueFunction ([] (float value, int maxLength)
+                {
+                    return formatDecibels (value, maxLength);
+                })));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::bypass, versionHint }, "Bypass", false));
@@ -295,6 +307,8 @@ void MyFirstMidSideEQAudioProcessor::processInternal (juce::AudioBuffer<float>& 
             wetRight = (midOut - sideOut) * outputGain;
         }
 
+        // The shelf chain is zero-latency, so the dry endpoint is the input
+        // itself; the wetAmount ramp is the click-free bypass crossfade.
         left[sample] = dryLeft + wetAmount * (wetLeft - dryLeft);
 
         if (right != nullptr)
