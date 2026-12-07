@@ -1,7 +1,6 @@
 // Headless test driver: instantiates the real AudioProcessor and runs the same
 // processBlock() the plugin uses, without a host or an audio device.
 
-#include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "TestUtilities.h"
 

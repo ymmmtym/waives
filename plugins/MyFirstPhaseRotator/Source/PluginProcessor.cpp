@@ -37,9 +37,6 @@ namespace
 
     juce::String formatPercent (float percent, int) { return juce::String (percent, 0) + " %"; }
 
-    // A gentle Q keeps the rotation broad, which is what aligning two mics
-    // wants; a high Q would rotate only a narrow band.
-    constexpr double rotationQ = 0.5;
 }
 
 //==============================================================================
@@ -150,6 +147,8 @@ void MyFirstPhaseRotatorAudioProcessor::processBlockBypassed (juce::AudioBuffer<
 void MyFirstPhaseRotatorAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                          bool forceBypass)
 {
+    juce::ScopedNoDenormals noDenormals;
+
     const auto numSamples = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 

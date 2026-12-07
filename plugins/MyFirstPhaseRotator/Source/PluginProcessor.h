@@ -64,6 +64,9 @@ public:
 
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return apvts; }
 
+    // Shared with the editor's phase-response graph.
+    static constexpr double rotationQ = 0.5;
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 

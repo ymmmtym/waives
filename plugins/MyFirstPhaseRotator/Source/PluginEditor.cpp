@@ -217,8 +217,11 @@ void MyFirstPhaseRotatorAudioProcessorEditor::drawResponse (juce::Graphics& g,
                                 ? processorRef.getCurrentSampleRate()
                                 : 48000.0;
 
-    const auto frequency = (float) knobs[0].slider.getValue();
-    const auto coefficients = waives::dsp::allPass (sampleRate, frequency, 0.5);
+    const auto frequency = processorRef.getValueTreeState()
+                               .getRawParameterValue (ParamIDs::frequency)
+                               ->load();
+    const auto coefficients = waives::dsp::allPass (
+        sampleRate, frequency, MyFirstPhaseRotatorAudioProcessor::rotationQ);
 
     const auto yFor = [&area] (double radians)
     {
