@@ -11,7 +11,7 @@ waives_add_plugin(MyFirstMidSideCompressor
     COMPANY_NAME      "MyAudioLab"
     BUNDLE_ID         "com.myaudiolab.myfirstmidsidecompressor"
     MANUFACTURER_CODE Myau
-    PLUGIN_CODE       Mfms
+    PLUGIN_CODE       Mfmc
     DESCRIPTION       "Mid/side compressor with independent centre and stereo control"
     CLAP_ID           "com.myaudiolab.myfirstmidsidecompressor"
     CLAP_FEATURES     audio-effect compressor stereo

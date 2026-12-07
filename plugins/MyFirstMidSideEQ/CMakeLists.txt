@@ -10,7 +10,7 @@ waives_add_plugin(MyFirstMidSideEQ
     COMPANY_NAME      "MyAudioLab"
     BUNDLE_ID         "com.myaudiolab.myfirstmidsideeq"
     MANUFACTURER_CODE Myau
-    PLUGIN_CODE       Mfms
+    PLUGIN_CODE       Mfme
     DESCRIPTION       "Mid/side EQ with independent low and high shelves per channel"
     CLAP_ID           "com.myaudiolab.myfirstmidsideeq"
     CLAP_FEATURES     audio-effect equalizer stereo
