@@ -217,7 +217,7 @@ int main()
 
         check (processor.getRepairedCount() >= 2,
                "a click on top of a tone is detected");
-        check (peakAround (buffer, 0, 4990, 20) < 0.32f,
+        check (peakAround (buffer, 0, 5000 + latency - 10, 20) < 0.32f,
                "the click is pulled back to the tone level");
     }
 
@@ -252,8 +252,10 @@ int main()
         check (matchesDelayed (buffer, input, latency),
                "the bypass parameter passes the delayed signal through");
 
+        MyFirstDeclickerAudioProcessor hostProcessor;
+        prepare (hostProcessor);
         auto hostBuffer = makeSine (440.0, 0.25);
-        processAll (processor, hostBuffer, true);
+        processAll (hostProcessor, hostBuffer, true);
         check (matchesDelayed (hostBuffer, input, latency),
                "the host bypass passes the delayed signal through");
     }
@@ -279,7 +281,7 @@ int main()
                                              input.getSample (1, i - latency), 1.0e-6f);
 
         check (rightUntouched, "a click in the left channel leaves the right alone");
-        check (peakAround (buffer, 0, 3990, 20) < 0.26f,
+        check (peakAround (buffer, 0, 4000 + latency - 10, 20) < 0.26f,
                "the left-channel click is removed");
     }
 
