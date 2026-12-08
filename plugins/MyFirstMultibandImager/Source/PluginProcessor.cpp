@@ -210,6 +210,8 @@ void MyFirstMultibandImagerAudioProcessor::processBlockBypassed (juce::AudioBuff
 void MyFirstMultibandImagerAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                             bool forceBypass)
 {
+    juce::ScopedNoDenormals noDenormals;
+
     const auto numSamples  = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 
