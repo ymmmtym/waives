@@ -48,11 +48,12 @@ namespace
     {
         const auto trimmed = text.trim();
 
-        if (trimmed.endsWithIgnoreCase ("s"))
-            return trimmed.dropLastCharacters (1).getFloatValue() * 1000.0f;
-
+        // Check "ms" first: every millisecond string also ends in "s".
         if (trimmed.endsWithIgnoreCase ("ms"))
             return trimmed.dropLastCharacters (2).getFloatValue();
+
+        if (trimmed.endsWithIgnoreCase ("s"))
+            return trimmed.dropLastCharacters (1).getFloatValue() * 1000.0f;
 
         return trimmed.getFloatValue();
     }
