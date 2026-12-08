@@ -17,8 +17,47 @@ namespace
         if (fraction < 0.005f || lower == upper)
             return names[lower];
 
+        // Keep the blend below 100 % so the text stays distinct from the
+        // next vowel and round-trips through parseVowel().
+        const auto percent = juce::jlimit (0, 99, juce::roundToInt (fraction * 100.0f));
+
         return juce::String (names[lower]) + ">" + names[upper] + " "
-               + juce::String (juce::roundToInt (fraction * 100.0f)) + "%";
+               + juce::String (percent) + "%";
+    }
+
+    float parseVowel (const juce::String& text)
+    {
+        static const char* const names[] = { "A", "E", "I", "O", "U" };
+
+        const auto trimmed = text.trim();
+        const auto upper   = trimmed.toUpperCase();
+
+        int lower = -1;
+
+        for (int i = 0; i < 5; ++i)
+            if (upper.startsWith (names[i]))
+            {
+                lower = i;
+                break;
+            }
+
+        if (lower < 0)
+            return trimmed.getFloatValue();
+
+        const auto arrow = upper.indexOfChar ('>');
+
+        if (arrow >= 0)
+        {
+            const auto after = upper.substring (arrow + 1);
+            const auto percent = juce::jlimit (0, 100,
+                                               after.upToFirstOccurrenceOf ("%", false, false)
+                                                   .getTrailingIntValue());
+
+            if (after.substring (0, 1) == names[juce::jmin (lower + 1, 4)])
+                return (float) lower + (float) percent / 100.0f;
+        }
+
+        return (float) lower;
     }
 
     juce::String formatPercent (float value, int) { return juce::String (value, 0) + " %"; }
@@ -44,7 +83,8 @@ MyFirstFormantFilterAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::vowel, versionHint }, "Vowel",
         juce::NormalisableRange<float> { 0.0f, 4.0f, 0.01f }, 0.0f,
         juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction (formatVowel)));
+            .withStringFromValueFunction (formatVowel)
+            .withValueFromStringFunction (parseVowel)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::shift, versionHint }, "Shift",
