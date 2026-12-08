@@ -19,6 +19,19 @@ namespace
         return juce::String (hertz, 0) + " Hz";
     }
 
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+
+        if (trimmed.endsWithIgnoreCase ("kHz"))
+            return trimmed.dropLastCharacters (3).getFloatValue() * 1000.0f;
+
+        if (trimmed.endsWithIgnoreCase ("Hz"))
+            return trimmed.dropLastCharacters (2).getFloatValue();
+
+        return trimmed.getFloatValue();
+    }
+
     constexpr double rampSeconds = 0.02;
 
     // Coefficients are recomputed every 32 samples instead of per sample: the
@@ -73,13 +86,15 @@ MyFirstMultibandSaturatorAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::lowCrossover, versionHint }, "Low / Mid",
         makeFrequencyRange (40.0f, 200.0f, 1000.0f), 200.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::highCrossover, versionHint }, "Mid / High",
         makeFrequencyRange (800.0f, 2500.0f, 12000.0f), 2500.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::output, versionHint }, "Output",
