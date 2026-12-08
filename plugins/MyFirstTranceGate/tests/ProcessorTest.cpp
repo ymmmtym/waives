@@ -2,14 +2,12 @@
 
 #include "TestUtilities.h"
 
-#include <optional>
-
 namespace
 {
     class TestPlayHead final : public juce::AudioPlayHead
     {
     public:
-        std::optional<PositionInfo> getPosition() const override
+        juce::Optional<PositionInfo> getPosition() const override
         {
             if (! hasPosition)
                 return {};
@@ -206,24 +204,27 @@ int main()
     processor.prepareToPlay (sampleRate, blockSize);
     setValue (apvts, ParamIDs::steps, 0.0f);
     setAllSteps (apvts, false);
-    setValue (apvts, ParamIDs::stepId (1).toRawUTF8(), 1.0f);
-    setValue (apvts, ParamIDs::stepId (3).toRawUTF8(), 1.0f);
+    // Step indices are zero-based internally: step 1 is the first step.
+    // Open steps 2 and 4 so the free-run starts on a closed step.
+    setValue (apvts, ParamIDs::stepId (2).toRawUTF8(), 1.0f);
+    setValue (apvts, ParamIDs::stepId (4).toRawUTF8(), 1.0f);
 
     playHead.hasPosition = false;
 
-    // 1/16 at 120 bpm is 0.125 s, i.e. 6000 samples at 48 kHz.
-    runConstant (processor, buffer, 6100, 1.0f);
-    const auto freeRunClosed = runConstant (processor, buffer, 6100, 1.0f);
+    // 1/16 at 120 bpm is 0.125 s, i.e. 6000 samples at 48 kHz. Process a
+    // little past the boundary so the last sample is well inside the next step.
+    runConstant (processor, buffer, 6300, 1.0f);
+    const auto freeRunClosed = runConstant (processor, buffer, 6300, 1.0f);
 
     waives::test::check (std::abs (freeRunClosed) < 0.01f,
                          "free-run advances to a closed step without a play head");
 
-    const auto freeRunOpen = runConstant (processor, buffer, 6100, 1.0f);
+    const auto freeRunOpen = runConstant (processor, buffer, 6300, 1.0f);
 
     waives::test::check (freeRunOpen > 0.9f,
                          "free-run advances back to an open step");
 
-    const auto freeRunClosedAgain = runConstant (processor, buffer, 6100, 1.0f);
+    const auto freeRunClosedAgain = runConstant (processor, buffer, 6300, 1.0f);
 
     waives::test::check (std::abs (freeRunClosedAgain) < 0.01f,
                          "free-run keeps looping through the pattern");
