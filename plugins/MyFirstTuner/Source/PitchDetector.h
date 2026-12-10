@@ -7,6 +7,7 @@
 // octave error.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace waives::tuner
@@ -95,7 +96,9 @@ namespace waives::tuner
         if (tauMax <= tauMin + 2)
             return reading;
 
-        double nsdf[maxTau + 1] = {};
+        // Analyse runs on the message thread; keep the ~32 KB table off the
+        // stack, which can be small on some hosts.
+        static thread_local std::array<double, (size_t) maxTau + 1> nsdf {};
         double headSum = 0.0, headSquares = 0.0;
         double tailSum = 0.0, tailSquares = 0.0;
 
@@ -150,7 +153,7 @@ namespace waives::tuner
                 value = 2.0 * covariance / denominator;
             }
 
-            nsdf[tau] = value;
+            nsdf[(size_t) tau] = value;
 
             if (! crossedZero && tau > tauMin + 2 && value < 0.0)
             {
@@ -164,9 +167,9 @@ namespace waives::tuner
 
         for (int tau = start; tau <= tauMax; ++tau)
         {
-            if (nsdf[tau] > bestValue)
+            if (nsdf[(size_t) tau] > bestValue)
             {
-                bestValue = nsdf[tau];
+                bestValue = nsdf[(size_t) tau];
                 bestTau = tau;
             }
         }
@@ -180,9 +183,9 @@ namespace waives::tuner
 
         for (int tau = start + 1; tau < tauMax; ++tau)
         {
-            if (nsdf[tau] >= 0.9 * bestValue
-                && nsdf[tau] > nsdf[tau - 1]
-                && nsdf[tau] >= nsdf[tau + 1])
+            if (nsdf[(size_t) tau] >= 0.9 * bestValue
+                && nsdf[(size_t) tau] > nsdf[(size_t) (tau - 1)]
+                && nsdf[(size_t) tau] >= nsdf[(size_t) (tau + 1)])
             {
                 chosen = tau;
                 break;
@@ -193,9 +196,9 @@ namespace waives::tuner
 
         if (chosen > tauMin && chosen < tauMax)
         {
-            const auto previous = nsdf[chosen - 1];
-            const auto current  = nsdf[chosen];
-            const auto next     = nsdf[chosen + 1];
+            const auto previous = nsdf[(size_t) (chosen - 1)];
+            const auto current  = nsdf[(size_t) chosen];
+            const auto next     = nsdf[(size_t) (chosen + 1)];
             const auto curvature = previous - 2.0 * current + next;
 
             if (std::abs (curvature) > 1.0e-12)

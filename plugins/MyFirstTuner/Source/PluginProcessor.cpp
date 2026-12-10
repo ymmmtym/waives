@@ -108,14 +108,15 @@ void MyFirstTunerAudioProcessor::processInternal (juce::AudioBuffer<float>& buff
     int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
     inputFifo.prepareToWrite (numSamples, start1, size1, start2, size2);
 
-    auto write = [this, left, right] (int start, int size)
+    auto write = [this, left, right] (int fifoStart, int audioOffset, int size)
     {
         for (int i = 0; i < size; ++i)
-            inputBuffer[(size_t) (start + i)] = 0.5f * (left[start + i] + right[start + i]);
+            inputBuffer[(size_t) (fifoStart + i)] =
+                0.5f * (left[audioOffset + i] + right[audioOffset + i]);
     };
 
-    write (start1, size1);
-    write (start2, size2);
+    write (start1, 0, size1);
+    write (start2, size1, size2);
     inputFifo.finishedWrite (size1 + size2);
 
     const auto mute = ! forceBypass && bypassParameter->load() < 0.5f
@@ -134,12 +135,23 @@ waives::tuner::Reading MyFirstTunerAudioProcessor::readPitch()
     if (sampleRate <= 0.0 || window <= 0)
         return {};
 
-    const auto ready = inputFifo.getNumReady ();
+    auto ready = inputFifo.getNumReady ();
 
     if (ready < window)
         return {};
 
-    std::array<float, (size_t) ringCapacity> scratch {};
+    // Discard everything older than the newest window: a long gap between
+    // editor repaints must not leave stale audio at the head of the FIFO.
+    if (ready > window)
+    {
+        int drop1 = 0, dropSize1 = 0, drop2 = 0, dropSize2 = 0;
+        inputFifo.prepareToRead (ready - window, drop1, dropSize1, drop2, dropSize2);
+        inputFifo.finishedRead (dropSize1 + dropSize2);
+        ready = inputFifo.getNumReady ();
+    }
+
+    // The analysis runs on the message thread, so keep the copy off the stack.
+    static thread_local std::array<float, (size_t) ringCapacity> scratch {};
     int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
     inputFifo.prepareToRead (ready, start1, size1, start2, size2);
 
@@ -151,11 +163,7 @@ waives::tuner::Reading MyFirstTunerAudioProcessor::readPitch()
 
     inputFifo.finishedRead (size1 + size2);
 
-    // Analyse the newest window even when more than one window has queued up
-    // since the last editor repaint.
-    const auto* frame = scratch.data() + (ready - window);
-
-    return waives::tuner::analyse (frame, window, sampleRate,
+    return waives::tuner::analyse (scratch.data(), window, sampleRate,
                                    (double) referenceParameter->load());
 }
 
