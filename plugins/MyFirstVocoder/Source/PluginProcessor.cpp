@@ -56,6 +56,16 @@ namespace
     juce::String formatPercent (float percent, int) { return juce::String (percent, 1) + " %"; }
     juce::String formatDecibels (float db, int)     { return juce::String (db, 2) + " dB"; }
 
+    float parsePercent (const juce::String& text)
+    {
+        return text.trim().trimCharactersAtEnd (" %").getFloatValue();
+    }
+
+    float parseDecibels (const juce::String& text)
+    {
+        return text.trim().trimCharactersAtEnd ("dB").getFloatValue();
+    }
+
     // Log-spaced analysis bands. 20 bands over roughly seven octaves is the
     // classic speech-vocoder density; fewer sounds like a ring modulator, more
     // smears the consonants.
@@ -65,7 +75,8 @@ namespace
 
     // The summed bands are uncorrelated, so their amplitudes add as
     // sqrt(numBands); this brings the wet signal back to roughly unity.
-    constexpr float wetScale = 1.0f / (float) std::sqrt ((double) MyFirstVocoderAudioProcessor::numBands);
+    // AppleClang rejects std::sqrt in a constant expression, so this is const.
+    const float wetScale = 1.0f / (float) std::sqrt ((double) MyFirstVocoderAudioProcessor::numBands);
 
     // A carrier band with no energy must not produce an unbounded envelope
     // ratio. The carrier sample is tiny there, so the product still decays.
@@ -111,13 +122,15 @@ MyFirstVocoderAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::mix, versionHint }, "Mix",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 100.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction (formatPercent)
+            .withValueFromStringFunction (parsePercent)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::output, versionHint }, "Output",
         juce::NormalisableRange<float> { -24.0f, 12.0f, 0.1f }, 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")
-            .withStringFromValueFunction (formatDecibels)));
+            .withStringFromValueFunction (formatDecibels)
+            .withValueFromStringFunction (parseDecibels)));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::bypass, versionHint }, "Bypass", false));
