@@ -56,14 +56,15 @@ namespace waives::expander
         void prepare (double newSampleRate) noexcept
         {
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
-            reset();
             updateCoefficients();
+            reset();
         }
 
         void reset() noexcept
         {
             envelope = 0.0f;
             gainDb   = 0.0f;
+            holdCounter = holdSamples;
             detectorState = { 0.0f, 0.0f };
         }
 
@@ -95,8 +96,23 @@ namespace waives::expander
             const auto levelDb  = detectedPeak > 1.0e-9f ? 20.0f * std::log10 (detectedPeak) : -120.0f;
             const auto targetDb = gainReductionDb (levelDb, settings);
 
-            const auto coefficient = targetDb < gainDb ? attackCoefficient : releaseCoefficient;
-            gainDb = targetDb + coefficient * (gainDb - targetDb);
+            if (targetDb >= gainDb)
+            {
+                // At or above the threshold: hold the expander open and
+                // release any attenuation. The hold also bridges the zero
+                // crossings of a loud tone, whose instantaneous envelope dips
+                // below the threshold twice per cycle.
+                holdCounter = holdSamples;
+                gainDb = targetDb + releaseCoefficient * (gainDb - targetDb);
+            }
+            else if (holdCounter > 0.0f)
+            {
+                holdCounter -= 1.0f;
+            }
+            else
+            {
+                gainDb = targetDb + attackCoefficient * (gainDb - targetDb);
+            }
 
             if (std::abs (gainDb) < 1.0e-7f)
                 return 1.0f;
@@ -124,6 +140,10 @@ namespace waives::expander
             attackCoefficient  = (float) std::exp (-1.0 / attackSamples);
             releaseCoefficient = (float) std::exp (-1.0 / releaseSamples);
 
+            // A short hold keeps the gain from attacking before the detector
+            // has seen the first peak of the signal.
+            holdSamples = (float) std::max (1.0, 0.005 * sampleRate);
+
             const auto corner = 20.0;
             highPassCoefficient = (float) (1.0 - std::exp (-2.0 * 3.14159265358979323846 * corner / sampleRate));
         }
@@ -133,6 +153,8 @@ namespace waives::expander
 
         float envelope = 0.0f;
         float gainDb   = 0.0f;
+        float holdCounter = 0.0f;
+        float holdSamples = 0.0f;
         std::array<float, 2> detectorState { 0.0f, 0.0f };
 
         float attackCoefficient  = 0.0f;
