@@ -189,6 +189,7 @@ void MyFirstDoublerAudioProcessor::processBlockBypassed (juce::AudioBuffer<float
 void MyFirstDoublerAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                     bool forceBypass)
 {
+    const juce::ScopedNoDenormals noDenormals;
     const auto numSamples  = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 
