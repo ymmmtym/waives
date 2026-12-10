@@ -21,6 +21,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstChorus`](plugins/MyFirstChorus/) | ステレオ・コーラス（直角位相 LFO / フィードバック / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstClipper`](plugins/MyFirstClipper/) | ソフトニー・クリッパー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCorrelationMeter`](plugins/MyFirstCorrelationMeter/) | ステレオ相関とモノ互換性のメーター | VST3 / CLAP / Standalone / AU |
+| [`MyFirstCrossfeed`](plugins/MyFirstCrossfeed/) | ヘッドホン用クロスフィード（量 / カットオフ / ディレイ / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDeEsser`](plugins/MyFirstDeEsser/) | スプリットバンド・ディエッサー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDeHummer`](plugins/MyFirstDeHummer/) | ハム・ノイズ除去 | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDeclicker`](plugins/MyFirstDeclicker/) | クリック / ポップ除去（ルックアヘッド補間） | VST3 / CLAP / Standalone / AU |
@@ -28,6 +29,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstDoubler`](plugins/MyFirstDoubler/) | オートマチック・ダブル・トラッキング（ADT） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDynamicEQ`](plugins/MyFirstDynamicEQ/) | ダイナミック EQ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstExciter`](plugins/MyFirstExciter/) | スプリットバンド・ハーモニック・エキサイター | VST3 / CLAP / Standalone / AU |
+| [`MyFirstExpander`](plugins/MyFirstExpander/) | ダウンウォード・エキスパンダー（ソフトニー / レンジ / GR メーター） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFlanger`](plugins/MyFirstFlanger/) | ステレオ・フランジャー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFormantFilter`](plugins/MyFirstFormantFilter/) | 母音フォルマントフィルタ（A/E/I/O/U モーフ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFrequencyShifter`](plugins/MyFirstFrequencyShifter/) | 周波数シフター（Bode 方式） | VST3 / CLAP / Standalone / AU |
@@ -54,6 +56,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstRotarySpeaker`](plugins/MyFirstRotarySpeaker/) | ロータリー・スピーカー（ホーン / ドラム / ドップラー） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralCompressor`](plugins/MyFirstSpectralCompressor/) | FFT スペクトルコンプレッサー（bin 単位のダイナミクス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectrumAnalyzer`](plugins/MyFirstSpectrumAnalyzer/) | リアルタイム・スペクトラムアナライザ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstSpringReverb`](plugins/MyFirstSpringReverb/) | スプリング・リバーブ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstStereoDelay`](plugins/MyFirstStereoDelay/) | ステレオディレイ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstStereoWidener`](plugins/MyFirstStereoWidener/) | ステレオ・ワイドナー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSubBass`](plugins/MyFirstSubBass/) | サブハーモニック・ジェネレーター | VST3 / CLAP / Standalone / AU |
