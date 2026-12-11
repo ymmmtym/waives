@@ -65,6 +65,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstSubBass`](plugins/MyFirstSubBass/) | サブハーモニック・ジェネレーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTiltEQ`](plugins/MyFirstTiltEQ/) | 1 ノブのティルト EQ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstToneGenerator`](plugins/MyFirstToneGenerator/) | 信号ジェネレーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTranceGate`](plugins/MyFirstTranceGate/) | テンポ同期 16 ステップ・リズムゲート | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTransientShaper`](plugins/MyFirstTransientShaper/) | トランジェント・シェイパー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTremolo`](plugins/MyFirstTremolo/) | ステレオ・トレモロ / オートパン | VST3 / CLAP / Standalone / AU |
