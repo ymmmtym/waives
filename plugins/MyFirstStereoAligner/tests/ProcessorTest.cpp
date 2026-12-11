@@ -127,9 +127,13 @@ namespace
     bool isDelayedCopy (const juce::AudioBuffer<float>& processed,
                         const juce::AudioBuffer<float>& reference,
                         int delaySamples,
-                        float sign = 1.0f)
+                        float sign = 1.0f,
+                        int onlyChannel = -1)
     {
-        for (int channel = 0; channel < processed.getNumChannels(); ++channel)
+        const auto firstChannel = onlyChannel < 0 ? 0 : onlyChannel;
+        const auto lastChannel  = onlyChannel < 0 ? processed.getNumChannels() - 1 : onlyChannel;
+
+        for (int channel = firstChannel; channel <= lastChannel; ++channel)
         {
             for (int i = 0; i < processed.getNumSamples(); ++i)
             {
@@ -241,7 +245,7 @@ int main()
 
         processAll (processor, buffer);
 
-        check (isDelayedCopy (buffer, reference, fixedLatency),
+        check (isDelayedCopy (buffer, reference, fixedLatency, 1.0f, 0),
                "invert right leaves the left channel untouched");
 
         bool rightInverted = true;
@@ -385,8 +389,14 @@ int main()
         check (isDelayedCopy (buffer, reference, fixedLatency),
                "the bypass parameter passes the delayed input through");
 
+        MyFirstStereoAlignerAudioProcessor hostProcessor;
+        setParameterValue (hostProcessor, ParamIDs::delay, 2.0f);
+        setParameterValue (hostProcessor, ParamIDs::polarity, 1.0f);
+        setParameterValue (hostProcessor, ParamIDs::bypass, 1.0f);
+        prepare (hostProcessor);
+
         auto hostBuffer = reference;
-        processAll (processor, hostBuffer, true);
+        processAll (hostProcessor, hostBuffer, true);
         check (isDelayedCopy (hostBuffer, reference, fixedLatency),
                "the host bypass passes the delayed input through");
     }
