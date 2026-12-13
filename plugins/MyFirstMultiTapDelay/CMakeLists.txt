@@ -10,7 +10,7 @@ waives_add_plugin(MyFirstMultiTapDelay
     COMPANY_NAME      "MyAudioLab"
     BUNDLE_ID         "com.myaudiolab.myfirstmultitapdelay"
     MANUFACTURER_CODE Myau
-    PLUGIN_CODE       Mfmt
+    PLUGIN_CODE       Mftd
     DESCRIPTION       "Rhythmic multi-tap delay with stereo spread"
     CLAP_ID           "com.myaudiolab.myfirstmultitapdelay"
     CLAP_FEATURES     audio-effect delay stereo
