@@ -10,7 +10,7 @@ waives_add_plugin(MyFirstSpectralGate
     COMPANY_NAME      "MyAudioLab"
     BUNDLE_ID         "com.myaudiolab.myfirstspectralgate"
     MANUFACTURER_CODE Myau
-    PLUGIN_CODE       Mfsg
+    PLUGIN_CODE       Mspg
     DESCRIPTION       "STFT spectral gate that attenuates the bins below the threshold"
     CLAP_ID           "com.myaudiolab.myfirstspectralgate"
     CLAP_FEATURES     audio-effect gate stereo
