@@ -15,8 +15,20 @@ namespace
 
     juce::String formatHertz (float hertz, int)
     {
-        return hertz >= 1000.0f ? juce::String (hertz / 1000.0f, 2) + " kHz"
-                                : juce::String (hertz, 0) + " Hz";
+        // Pick the unit after rounding so "999.6 Hz" never prints as
+        // "1000 Hz", which would parse back and print as "1.00 kHz".
+        const auto rounded = std::round (hertz);
+
+        return rounded >= 1000.0f ? juce::String (rounded / 1000.0f, 2) + " kHz"
+                                  : juce::String (rounded, 0) + " Hz";
+    }
+
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+        const auto numeric = trimmed.getFloatValue();
+
+        return trimmed.containsIgnoreCase ("k") ? numeric * 1000.0f : numeric;
     }
 
     juce::String formatDecibels (float db, int) { return juce::String (db, 2) + " dB"; }
@@ -61,13 +73,15 @@ MyFirstMultibandLimiterAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::lowCrossover, versionHint }, "Low / Mid Crossover",
         makeLogRange (40.0f, 500.0f, 150.0f), 150.0f,
         juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::highCrossover, versionHint }, "Mid / High Crossover",
         makeLogRange (800.0f, 12000.0f, 4000.0f), 4000.0f,
         juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::ceiling, versionHint }, "Ceiling",
