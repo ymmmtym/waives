@@ -261,8 +261,15 @@ int main()
         prepare (processor);
 
         // A bright signal loses more energy per repeat when damping is closed.
+        // A burst, not a continuous tone: the dry input is always written to
+        // the delay line, so only the silence after the burst leaves the
+        // feedback path as the sole source of the later repeats.
         juce::AudioBuffer<float> buffer (2, period * 4);
         fillWithSine (buffer, 8000.0, sampleRate);
+
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+            buffer.clear (channel, period, buffer.getNumSamples() - period);
+
         processAll (processor, buffer);
 
         const auto dampedTail = rms (buffer, period * 2, period);
@@ -276,6 +283,10 @@ int main()
 
         juce::AudioBuffer<float> openBuffer (2, period * 4);
         fillWithSine (openBuffer, 8000.0, sampleRate);
+
+        for (int channel = 0; channel < openBuffer.getNumChannels(); ++channel)
+            openBuffer.clear (channel, period, openBuffer.getNumSamples() - period);
+
         processAll (openProcessor, openBuffer);
 
         const auto openTail = rms (openBuffer, period * 2, period);
