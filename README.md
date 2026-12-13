@@ -13,6 +13,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstAutoFilter`](plugins/MyFirstAutoFilter/) | オートフィルター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstAutoGain`](plugins/MyFirstAutoGain/) | RMS レベル・マッチャー（ターゲット / ゲイン上限 / ゲート） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstAutoPan`](plugins/MyFirstAutoPan/) | ステレオ・オートパン | VST3 / CLAP / Standalone / AU |
+| [`MyFirstAutoTune`](plugins/MyFirstAutoTune/) | モノフォニック・ピッチ補正（キー / スケール・スナップ、リチューン） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstAutoWah`](plugins/MyFirstAutoWah/) | エンベロープ追従オートワウ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBeatRepeater`](plugins/MyFirstBeatRepeater/) | テンポ同期のビートリピーター（スタッター） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstBinauralPanner`](plugins/MyFirstBinauralPanner/) | 頭の周りに音を置くバイノーラルパンナー | VST3 / CLAP / Standalone / AU |
@@ -68,6 +69,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstRotarySpeaker`](plugins/MyFirstRotarySpeaker/) | ロータリー・スピーカー（ホーン / ドラム / ドップラー） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralCompressor`](plugins/MyFirstSpectralCompressor/) | FFT スペクトルコンプレッサー（bin 単位のダイナミクス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralDenoiser`](plugins/MyFirstSpectralDenoiser/) | STFT noise reduction with a learned noise profile | VST3 / CLAP / Standalone / AU |
+| [`MyFirstSpectralGate`](plugins/MyFirstSpectralGate/) | スペクトルノイズゲート（STFT デノイザー） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectrumAnalyzer`](plugins/MyFirstSpectrumAnalyzer/) | リアルタイム・スペクトラムアナライザ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpringReverb`](plugins/MyFirstSpringReverb/) | スプリング・リバーブ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstStereoAligner`](plugins/MyFirstStereoAligner/) | ステレオ・タイム／フェイズ・アライナー | VST3 / CLAP / Standalone / AU |
