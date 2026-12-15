@@ -75,6 +75,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstRingModulator`](plugins/MyFirstRingModulator/) | リングモジュレーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstRotarySpeaker`](plugins/MyFirstRotarySpeaker/) | ロータリー・スピーカー（ホーン / ドラム / ドップラー） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstShimmerReverb`](plugins/MyFirstShimmerReverb/) | オクターブ上へ帰還するシマーリバーブ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstSidechainFilter`](plugins/MyFirstSidechainFilter/) | key-signal high pass and low pass | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralCompressor`](plugins/MyFirstSpectralCompressor/) | FFT スペクトルコンプレッサー（bin 単位のダイナミクス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralDenoiser`](plugins/MyFirstSpectralDenoiser/) | STFT noise reduction with a learned noise profile | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralFreeze`](plugins/MyFirstSpectralFreeze/) | スペクトラム・フリーズ（スペクトル保持 / ブラー / ミックス） | VST3 / CLAP / Standalone / AU |
