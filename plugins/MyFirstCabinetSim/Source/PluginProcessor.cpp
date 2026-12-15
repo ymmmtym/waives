@@ -221,6 +221,8 @@ void MyFirstCabinetSimAudioProcessor::processBlockBypassed (juce::AudioBuffer<fl
 void MyFirstCabinetSimAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                        bool forceBypass)
 {
+    const juce::ScopedNoDenormals noDenormals;
+
     const auto numSamples = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 
