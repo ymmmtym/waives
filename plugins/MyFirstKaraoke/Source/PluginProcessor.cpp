@@ -14,8 +14,20 @@ namespace
 
     juce::String formatHertz (float hertz, int)
     {
-        return hertz >= 1000.0f ? juce::String (hertz / 1000.0f, 1) + " kHz"
-                                : juce::String (hertz, 0) + " Hz";
+        // Pick the unit after rounding so "999.6 Hz" never prints as
+        // "1000 Hz", which would parse back and print as "1.0 kHz".
+        const auto rounded = std::round (hertz);
+
+        return rounded >= 1000.0f ? juce::String (rounded / 1000.0f, 1) + " kHz"
+                                  : juce::String (rounded, 0) + " Hz";
+    }
+
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+        const auto numeric = trimmed.getFloatValue();
+
+        return trimmed.containsIgnoreCase ("khz") ? numeric * 1000.0f : numeric;
     }
 
     juce::String formatPercent (float percent, int) { return juce::String (percent, 1) + " %"; }
@@ -50,13 +62,15 @@ MyFirstKaraokeAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::lowCut, versionHint }, "Low cut",
         makeLogRange (20.0f, 2000.0f, 200.0f), 120.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::highCut, versionHint }, "High cut",
         makeLogRange (1000.0f, 20000.0f, 5000.0f), 8000.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::width, versionHint }, "Width",
