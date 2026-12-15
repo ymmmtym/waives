@@ -221,9 +221,12 @@ void MyFirstTapeStopAudioProcessor::processInternal (juce::AudioBuffer<float>& b
         {
             const auto dry = buffer.getSample (channel, sample);
 
-            const auto tape = tapeActive && advanceLine
-                                  ? delayLine.read (channel, (float) readDelaySamples) * speed
-                                  : dry;
+            // Once the tape has stopped (speed 0) the output is silence, not
+            // the dry input: a stopped tape does not pass the signal through.
+            const auto tape = ! tapeActive
+                                  ? dry
+                                  : (advanceLine ? delayLine.read (channel, (float) readDelaySamples) * speed
+                                                 : 0.0f);
 
             if (advanceLine)
                 delayLine.write (channel, dry);

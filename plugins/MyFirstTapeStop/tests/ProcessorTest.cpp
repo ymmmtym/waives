@@ -365,12 +365,14 @@ int main()
         auto* timeParameter = processor.getValueTreeState().getParameter (ParamIDs::time);
         auto* curveParameter = processor.getValueTreeState().getParameter (ParamIDs::curve);
 
-        const auto timeText = timeParameter->getText (800.0f, 16);
-        const auto curveText = curveParameter->getText (25.0f, 16);
+        const auto timeText = timeParameter->getText (timeParameter->convertTo0to1 (800.0f), 16);
+        const auto curveText = curveParameter->getText (curveParameter->convertTo0to1 (25.0f), 16);
 
-        check (timeText.contains ("ms") && std::abs (timeParameter->getValueForText (timeText) - 800.0f) < 0.5f,
+        check (timeText.contains ("ms")
+                   && std::abs (timeParameter->convertFrom0to1 (timeParameter->getValueForText (timeText)) - 800.0f) < 0.5f,
                "the Time label round-trips through its display string");
-        check (curveText.contains ("%") && std::abs (curveParameter->getValueForText (curveText) - 25.0f) < 0.05f,
+        check (curveText.contains ("%")
+                   && std::abs (curveParameter->convertFrom0to1 (curveParameter->getValueForText (curveText)) - 25.0f) < 0.05f,
                "the Curve label round-trips through its display string");
     }
 
