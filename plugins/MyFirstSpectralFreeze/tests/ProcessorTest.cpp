@@ -97,7 +97,7 @@ namespace
         {
             if (from == 0)
                 for (int i = 0; i < delaySamples && i < processed.getNumSamples(); ++i)
-                    if (std::abs (processed.getSample (channel, i)) > 1.0e-9f)
+                    if (std::abs (processed.getSample (channel, i)) > tolerance)
                         return false;
 
             for (int i = juce::jmax (delaySamples, from); i < reference.getNumSamples(); ++i)
