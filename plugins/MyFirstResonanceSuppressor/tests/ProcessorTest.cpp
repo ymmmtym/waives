@@ -118,6 +118,10 @@ int main()
         MyFirstResonanceSuppressorAudioProcessor processor;
         prepare (processor);
 
+        // Let the 20 ms crossfade to dry finish before comparing.
+        auto warmup = makeSine (1000.0, 0.1);
+        processAll (processor, warmup, true);
+
         auto buffer = makeSine (1000.0, 0.5);
         auto reference = buffer;
 
