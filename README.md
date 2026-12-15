@@ -69,6 +69,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstPhaser`](plugins/MyFirstPhaser/) | フェイザー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstPitchShifter`](plugins/MyFirstPitchShifter/) | グラニュラー・ピッチシフター（±12 半音 / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstPlateReverb`](plugins/MyFirstPlateReverb/) | Dattorro プレート・リバーブ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstPseudoStereo`](plugins/MyFirstPseudoStereo/) | モノラル音源をモノ互換のまま広げる疑似ステレオ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstResonanceSuppressor`](plugins/MyFirstResonanceSuppressor/) | 自動レゾナンス・サプレッサー（10 バンド検出） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstResonator`](plugins/MyFirstResonator/) | チューニング式レゾネーター・バンク | VST3 / CLAP / Standalone / AU |
 | [`MyFirstReverb`](plugins/MyFirstReverb/) | FDN リバーブ | VST3 / CLAP / Standalone / AU |
