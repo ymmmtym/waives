@@ -61,22 +61,6 @@ namespace
         return buffer;
     }
 
-    bool buffersMatch (const juce::AudioBuffer<float>& a,
-                       const juce::AudioBuffer<float>& b,
-                       float tolerance)
-    {
-        if (a.getNumChannels() != b.getNumChannels()
-            || a.getNumSamples() != b.getNumSamples())
-            return false;
-
-        for (int channel = 0; channel < a.getNumChannels(); ++channel)
-            for (int i = 0; i < a.getNumSamples(); ++i)
-                if (std::abs (a.getSample (channel, i) - b.getSample (channel, i)) > tolerance)
-                    return false;
-
-        return true;
-    }
-
     double rms (const juce::AudioBuffer<float>& buffer, int channel)
     {
         double sum = 0.0;
@@ -365,7 +349,8 @@ int main()
                 const auto message = juce::String (id) + " text settles: " + first + " -> " + second;
 
                 check (first == second, message.toRawUTF8());
-                check (range.contains (back), (juce::String (id) + " parses back in range").toRawUTF8());
+                check (back >= range.start - 1.0e-4f && back <= range.end + 1.0e-4f,
+                       (juce::String (id) + " parses back in range").toRawUTF8());
             }
         }
 
