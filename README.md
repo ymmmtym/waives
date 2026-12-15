@@ -45,6 +45,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstGranularDelay`](plugins/MyFirstGranularDelay/) | グラニュラーディレイ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstGraphicEQ`](plugins/MyFirstGraphicEQ/) | 10 バンド ISO グラフィック EQ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstHarmonizer`](plugins/MyFirstHarmonizer/) | 2 声のグラニュラー・ハーモナイザー（独立した音程 / レベル） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstIsolator`](plugins/MyFirstIsolator/) | 3 バンド・アイソレーター（LR4 クロスオーバー / キルスイッチ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstKaraoke`](plugins/MyFirstKaraoke/) | センター除去 / センター抽出（カラオケ・ボーカル抜き） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLimiter`](plugins/MyFirstLimiter/) | ルックアヘッド・リミッター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLoudnessMeter`](plugins/MyFirstLoudnessMeter/) | ラウドネスメーター | VST3 / CLAP / Standalone / AU |
