@@ -64,7 +64,7 @@ public:
 
     //==========================================================================
     /** How much of the held spectrum is in the output right now, 0..1. */
-    float getFreezeAmount() const noexcept { return freezeAmount.load (std::memory_order_relaxed); }
+    float getFreezeAmount() const noexcept { return freezeAmountPublished.load (std::memory_order_relaxed); }
 
     double getCurrentSampleRate() const noexcept { return currentSampleRate.load (std::memory_order_relaxed); }
     int    getCurrentBlockSize()  const noexcept { return currentBlockSize.load (std::memory_order_relaxed); }
