@@ -120,20 +120,20 @@ int main()
         fillWithSine (quarter, 500.0, sampleRate);
         processAll (*processor, quarter);
 
-        check (! processor.pullFrame (bins),
+        check (! processor->pullFrame (bins),
                "no column before half a window has arrived");
 
         juce::AudioBuffer<float> half (2, waives::spectrogram::hopSize);
         fillWithSine (half, 500.0, sampleRate);
         processAll (*processor, half);
 
-        check (processor.pullFrame (bins), "the first column arrives after one hop");
+        check (processor->pullFrame (bins), "the first column arrives after one hop");
 
         juce::AudioBuffer<float> secondHop (2, waives::spectrogram::hopSize);
         fillWithSine (secondHop, 500.0, sampleRate);
         processAll (*processor, secondHop);
 
-        check (processor.pullFrame (bins), "overlapping frames give one column per hop");
+        check (processor->pullFrame (bins), "overlapping frames give one column per hop");
     }
 
     //--------------------------------------------------------------------------
