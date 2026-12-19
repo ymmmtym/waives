@@ -116,6 +116,11 @@ namespace
     juce::AudioBuffer<float> makeLeftOnlySine (double frequency, double amplitude)
     {
         juce::AudioBuffer<float> buffer (2, totalSamples);
+
+        // juce::AudioBuffer only allocates in its (channels, samples) constructor;
+        // the right channel would otherwise keep whatever the allocator hands back.
+        buffer.clear();
+
         const auto increment = 2.0 * juce::MathConstants<double>::pi * frequency / sampleRate;
 
         for (int i = 0; i < totalSamples; ++i)
