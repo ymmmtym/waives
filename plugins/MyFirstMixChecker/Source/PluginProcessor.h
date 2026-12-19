@@ -91,7 +91,6 @@ private:
     int currentProfile = 0;
 
     std::atomic<double> currentSampleRate { 0.0 };
-    long long debugCounter = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MyFirstMixCheckerAudioProcessor)
 };
