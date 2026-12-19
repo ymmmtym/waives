@@ -19,6 +19,18 @@ namespace
         return juce::String (juce::roundToInt (hertz)) + " Hz";
     }
 
+    // The display switches to kHz, so the parser has to undo that scale or
+    // "1.2 kHz" comes back as 1.2 Hz.
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+
+        if (trimmed.containsIgnoreCase ("k"))
+            return trimmed.getFloatValue() * 1000.0f;
+
+        return trimmed.getFloatValue();
+    }
+
     juce::String formatPercent (float percent, int) { return juce::String (percent, 0) + " %"; }
 
     constexpr double rampSeconds = 0.02;
@@ -49,7 +61,8 @@ MyFirstConvolutionReverbAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::damping, versionHint }, "Damping",
         juce::NormalisableRange<float> { 1000.0f, 18000.0f, 10.0f }, 8000.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::predelay, versionHint }, "Pre-delay",
