@@ -1,5 +1,5 @@
-# Headless test driver: instantiates the real AudioProcessor and runs the same
-# processBlock() the plugin uses, without a host or an audio device.
+// Headless test driver: instantiates the real AudioProcessor and runs the same
+// processBlock() the plugin uses, without a host or an audio device.
 
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
@@ -59,6 +59,27 @@ namespace
     }
 
     /** A train of short sine bursts, i.e. something with real attacks in it. */
+    /** The transient meter holds the peak of one block, so read it after
+        every block and keep the largest. */
+    float peakTransientAmount (MyFirstTransientEQAudioProcessor& processor,
+                               juce::AudioBuffer<float>& buffer)
+    {
+        float peak = 0.0f;
+        juce::MidiBuffer midi;
+
+        for (int start = 0; start < buffer.getNumSamples(); start += blockSize)
+        {
+            const auto length = juce::jmin (blockSize, buffer.getNumSamples() - start);
+
+            juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(),
+                                           buffer.getNumChannels(), start, length);
+            processor.processBlock (view, midi);
+            peak = juce::jmax (peak, processor.getTransientAmount());
+        }
+
+        return peak;
+    }
+
     juce::AudioBuffer<float> makeBursts (double frequency, double seconds, float amplitude,
                                          double rate = sampleRate)
     {
@@ -165,6 +186,10 @@ int main()
         setParameterValue (processor, ParamIDs::tonal, -18.0f);
         prepare (processor);
 
+        // The 20 ms crossfade to dry has to finish before the comparison.
+        auto warmup = makeBursts (1000.0, 0.1, 0.4f);
+        processAll (processor, warmup, true);
+
         auto buffer = makeBursts (1000.0, 0.3, 0.4f);
         const auto reference = buffer;
 
@@ -268,16 +293,14 @@ int main()
         prepare (lowSplit);
 
         auto lowBuffer = makeBursts (1000.0, 0.6, 0.4f);
-        processAll (lowSplit, lowBuffer);
-        const auto lowAmount = lowSplit.getTransientAmount();
+        const auto lowAmount = peakTransientAmount (lowSplit, lowBuffer);
 
         MyFirstTransientEQAudioProcessor highSplit;
         setParameterValue (highSplit, ParamIDs::split, 100.0f);
         prepare (highSplit);
 
         auto highBuffer = makeBursts (1000.0, 0.6, 0.4f);
-        processAll (highSplit, highBuffer);
-        const auto highAmount = highSplit.getTransientAmount();
+        const auto highAmount = peakTransientAmount (highSplit, highBuffer);
 
         check (highAmount > lowAmount, "a slower detector reports more transient content");
     }
