@@ -22,10 +22,11 @@ namespace
         return text.trim().getFloatValue();
     }
 
+    // One unit for the whole range: switching to seconds at 1000 ms makes the
+    // text change shape across a round trip.
     juce::String formatMilliseconds (float milliseconds, int)
     {
-        return milliseconds >= 1000.0f ? juce::String (milliseconds / 1000.0f, 1) + " s"
-                                       : juce::String (milliseconds, 0) + " ms";
+        return juce::String (juce::roundToInt (milliseconds)) + " ms";
     }
 
     float parseMilliseconds (const juce::String& text)
