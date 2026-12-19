@@ -226,8 +226,11 @@ void MyFirstDeReverbAudioProcessor::processInternal (juce::AudioBuffer<float>& b
 
         // How far the sound arriving now sits below the level of the last few
         // hundred milliseconds: that gap is the ambience tail.
-        const auto gapDb  = juce::jmax (0.0f, memoryDb - directDb);
-        const auto overDb = gapDb - sensitivityDb;
+        const auto gapDb = juce::jmax (0.0f, memoryDb - directDb);
+
+        // Sensitivity is 0 .. -24 dB, so it is the size of the gap that has to
+        // be exceeded: 0 dB gates on any gap, -24 dB only on a deep one.
+        const auto overDb = gapDb + sensitivityDb;
         const auto target = overDb > 0.0f ? juce::jmin (maxReductionDb, overDb) : 0.0f;
 
         reductionDb += (target - reductionDb) * (target > reductionDb ? closeRate : openRate);
