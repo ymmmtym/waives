@@ -229,10 +229,6 @@ int main()
         const auto delta = rmsDb (buffer, 0, steadyStart, steadyLength)
                            - rmsDb (reference, 0, steadyStart, steadyLength);
 
-        std::fprintf (stderr, "DEBUG mono delta=%.4f out=%.4f ref=%.4f\n",
-                      (double) delta,
-                      rmsDb (buffer, 0, steadyStart, steadyLength),
-                      rmsDb (reference, 0, steadyStart, steadyLength));
         check (std::abs (delta + 6.02) < 0.1,
                "mono drops a left-only signal by 6 dB on both channels");
 
