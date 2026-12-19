@@ -24,6 +24,18 @@ namespace
         return juce::String (hertz, 0) + " Hz";
     }
 
+    // The display switches to kHz, so the parser has to undo that scale or
+    // "1.04 kHz" comes back as 1.04 Hz.
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+
+        if (trimmed.containsIgnoreCase ("k"))
+            return trimmed.getFloatValue() * 1000.0f;
+
+        return trimmed.getFloatValue();
+    }
+
     constexpr double rampSeconds = 0.02;
 
     // The direct follower has to catch a transient in a millisecond or the first
@@ -71,7 +83,8 @@ MyFirstDeReverbAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::focus, versionHint }, "Focus",
         juce::NormalisableRange<float> { 50.0f, 4000.0f, 1.0f, 0.35f }, 150.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::mix, versionHint }, "Mix",
