@@ -156,7 +156,7 @@ bool MyFirstTruePeakMeterAudioProcessor::hasEditor() const
 //==============================================================================
 const juce::String MyFirstTruePeakMeterAudioProcessor::getName() const
 {
-    return JucePlugin_Name;
+    return "MyFirstTruePeakMeter";
 }
 
 bool MyFirstTruePeakMeterAudioProcessor::acceptsMidi() const  { return false; }

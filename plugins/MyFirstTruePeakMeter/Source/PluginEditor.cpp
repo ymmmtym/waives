@@ -131,7 +131,7 @@ void MyFirstTruePeakMeterAudioProcessorEditor::drawMeter (juce::Graphics& g,
     g.setColour (panel);
     g.fillRoundedRectangle (area, 4.0f);
 
-    const auto inner = area.reduced (6.0f, 6.0f);
+    auto inner = area.reduced (6.0f, 6.0f);
     const auto fill = juce::jmax (0.0f, normalise (levelDb) * inner.getHeight());
 
     if (fill > 0.0f)

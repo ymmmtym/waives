@@ -145,8 +145,10 @@ int main()
 
         check (std::abs (values.truePeakDb - 3.01f) < 0.35f,
                "an inter-sample peak above 0 dBFS is reported as +3 dBTP");
-        check (values.samplePeakDb < -0.5f,
-               "the sample peak of that signal is still below 0 dBFS");
+        // At fs/4 and 45 degrees the samples land on +/-1.0, so the sample
+        // peak sits at 0 dBFS while the waveform peaks 3 dB above it.
+        check (std::abs (values.samplePeakDb) < 0.1f,
+               "the sample peak of that signal sits at 0 dBFS");
     }
 
     // --- Low frequencies must not read high -------------------------------
