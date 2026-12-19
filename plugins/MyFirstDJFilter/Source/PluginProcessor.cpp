@@ -52,8 +52,11 @@ MyFirstDJFilterAudioProcessor::createParameterLayout()
             .withValueFromStringFunction ([] (const juce::String& text)
             {
                 const auto lower = text.toLowerCase();
-                const auto magnitude = juce::jlimit (0.0f, 100.0f,
-                                                    std::abs (text.getFloatValue()));
+                // The text starts with the "LP" / "HP" prefix, so getFloatValue()
+                // would read 0; keep only the numeric part.
+                const auto numeric = text.retainCharacters ("0123456789.-");
+                const auto value = numeric.getFloatValue();
+                const auto magnitude = juce::jlimit (0.0f, 100.0f, std::abs (value));
 
                 if (lower.contains ("hp"))
                     return magnitude;
@@ -61,7 +64,7 @@ MyFirstDJFilterAudioProcessor::createParameterLayout()
                 if (lower.contains ("lp") || lower.contains ("off"))
                     return -magnitude;
 
-                return text.getFloatValue();
+                return juce::jlimit (-100.0f, 100.0f, value);
             })));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
