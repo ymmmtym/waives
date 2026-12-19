@@ -39,9 +39,11 @@ namespace
         return (1.0f - 1.0f / ratio) * kneePosition * kneePosition / (2.0f * kneeDb);
     }
 
+    // A fixed precision keeps the text stable across a round trip; a
+    // magnitude-dependent one flips at the threshold.
     juce::String formatMilliseconds (float milliseconds, int)
     {
-        return juce::String (milliseconds, milliseconds < 1.0f ? 2 : 1) + " ms";
+        return juce::String (milliseconds, 2) + " ms";
     }
 
     float parseMilliseconds (const juce::String& text) { return text.getFloatValue(); }
