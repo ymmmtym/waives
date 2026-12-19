@@ -233,14 +233,6 @@ int main()
                       (double) delta,
                       rmsDb (buffer, 0, steadyStart, steadyLength),
                       rmsDb (reference, 0, steadyStart, steadyLength));
-        for (int k = 0; k < 4; ++k)
-        {
-            const auto i = steadyStart + k * 5000;
-            std::fprintf (stderr, "DEBUG probe %d out=%.8f ref=%.8f ratio=%.6f\n",
-                          i, (double) buffer.getSample (0, i),
-                          (double) reference.getSample (0, i),
-                          (double) (buffer.getSample (0, i) / reference.getSample (0, i)));
-        }
         check (std::abs (delta + 6.02) < 0.1,
                "mono drops a left-only signal by 6 dB on both channels");
 
