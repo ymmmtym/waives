@@ -61,6 +61,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstMidSideCompressor`](plugins/MyFirstMidSideCompressor/) | ミッド / サイドの独立コンプレッサー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMidSideEQ`](plugins/MyFirstMidSideEQ/) | ミッド・サイド EQ（M / S 独立シェルフ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMidSideUtility`](plugins/MyFirstMidSideUtility/) | ミッド／サイド・ゲイン＆モニター | VST3 / CLAP / Standalone / AU |
+| [`MyFirstMixChecker`](plugins/MyFirstMixChecker/) | speaker simulation and mono/width monitor | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMonoMaker`](plugins/MyFirstMonoMaker/) | ベースのモノメイカー（LR スプリット / バンドモニター） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultiTapDelay`](plugins/MyFirstMultiTapDelay/) | マルチタップ・ディレイ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultibandCompressor`](plugins/MyFirstMultibandCompressor/) | 3 バンド・コンプレッサー | VST3 / CLAP / Standalone / AU |
@@ -98,6 +99,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstStereoDelay`](plugins/MyFirstStereoDelay/) | ステレオディレイ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstStereoWidener`](plugins/MyFirstStereoWidener/) | ステレオ・ワイドナー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSubBass`](plugins/MyFirstSubBass/) | サブハーモニック・ジェネレーター | VST3 / CLAP / Standalone / AU |
+| [`MyFirstTapeEcho`](plugins/MyFirstTapeEcho/) | テープ・エコー（ワウ・フラッター / フィードバックのサチュレーション / トーン） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeStop`](plugins/MyFirstTapeStop/) | テープストップ（スピンダウン / スピンアップ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTiltEQ`](plugins/MyFirstTiltEQ/) | 1 ノブのティルト EQ | VST3 / CLAP / Standalone / AU |
