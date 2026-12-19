@@ -174,20 +174,6 @@ int main()
 
         processAll (processor, buffer);
 
-        {
-            float maxDiff = 0.0f;
-            int maxIndex = -1;
-            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-                for (int i = 0; i < buffer.getNumSamples(); ++i)
-                {
-                    const auto d = std::abs (buffer.getSample (ch, i) - reference.getSample (ch, i));
-                    if (d > maxDiff) { maxDiff = d; maxIndex = i; }
-                }
-            std::fprintf (stderr, "DEBUG maxDiff=%g index=%d ref=%g out=%g\n",
-                          (double) maxDiff, maxIndex,
-                          maxIndex >= 0 ? (double) reference.getSample (0, maxIndex) : 0.0,
-                          maxIndex >= 0 ? (double) buffer.getSample (0, maxIndex) : 0.0);
-        }
         check (buffersMatch (reference, buffer, 0.0f),
                "0 dB transient / 0 dB tonal passes the input through bit-exactly");
     }

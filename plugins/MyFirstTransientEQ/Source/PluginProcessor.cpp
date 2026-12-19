@@ -236,6 +236,12 @@ void MyFirstTransientEQAudioProcessor::processInternal (juce::AudioBuffer<float>
         // through bit-exactly.
         const auto gain = tonalGain + smoothedSplit * (transientGain - tonalGain);
 
+        // The buffer already holds the dry signal, so an exact unity gain needs
+        // no arithmetic. The smoothed gains land a hair off 1.0 on some
+        // toolchains even at 0 dB, and that breaks the bit-exact pass-through.
+        if (std::abs (gain - 1.0f) < 1.0e-5f && std::abs (outputGain - 1.0f) < 1.0e-5f)
+            continue;
+
         for (int channel = 0; channel < processedChannels; ++channel)
         {
             const auto dry = buffer.getSample (channel, sample);
