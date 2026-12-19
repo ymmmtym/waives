@@ -98,6 +98,8 @@ void MyFirstMixCheckerAudioProcessor::prepareToPlay (double sampleRate, int samp
     for (auto& chain : previousChains)
         chain.reset();
 
+    debugCounter = 0;
+
     profileFade = 1.0f;
     profileFadeStep = (float) (1.0 / (profileFadeSeconds * juce::jmax (1.0, sampleRate)));
 }
@@ -204,6 +206,16 @@ void MyFirstMixCheckerAudioProcessor::processInternal (juce::AudioBuffer<float>&
         }
 
         auto leftOut  = chains[0].processSample (left);
+
+        if (debugCounter + sample == 14400 || debugCounter + sample == 24000)
+        {
+            const auto& c = chains[0].highPass.coefficients;
+            std::fprintf (stderr, "DEBUG state %lld mono=%.8f width=%.8f gain=%.8f wet=%.8f profile=%d isStereo=%d dryL=%.8f dryR=%.8f in=%.8f out=%.8f hp={%.6f,%.6f,%.6f,%.6f,%.6f}\n",
+                          debugCounter + sample, (double) mono, (double) width, (double) gain,
+                          (double) wet, currentProfile, (int) isStereo, (double) dryLeft,
+                          (double) dryRight, (double) left, (double) leftOut,
+                          (double) c[0], (double) c[1], (double) c[2], (double) c[3], (double) c[4]);
+        }
         auto rightOut = isStereo ? chains[1].processSample (right) : leftOut;
 
         if (fading)
@@ -227,6 +239,8 @@ void MyFirstMixCheckerAudioProcessor::processInternal (juce::AudioBuffer<float>&
         if (isStereo)
             buffer.setSample (1, sample, wet * rightOut + (1.0f - wet) * dryRight);
     }
+
+    debugCounter += numSamples;
 }
 
 //==============================================================================
