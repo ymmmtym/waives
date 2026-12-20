@@ -25,6 +25,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstChorus`](plugins/MyFirstChorus/) | ステレオ・コーラス（直角位相 LFO / フィードバック / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstClipper`](plugins/MyFirstClipper/) | ソフトニー・クリッパー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCombFilter`](plugins/MyFirstCombFilter/) | チューニング式コンフィルター（フィードバック / ダンピング / 極性） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstCompressor`](plugins/MyFirstCompressor/) | シングルバンド・フィードフォワード・コンプレッサー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstConvolutionReverb`](plugins/MyFirstConvolutionReverb/) | コンボリューション・リバーブ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCorrelationMeter`](plugins/MyFirstCorrelationMeter/) | ステレオ相関とモノ互換性のメーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCrossfeed`](plugins/MyFirstCrossfeed/) | ヘッドホン用クロスフィード（量 / カットオフ / ディレイ / ミックス） | VST3 / CLAP / Standalone / AU |
