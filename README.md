@@ -57,6 +57,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstIsolator`](plugins/MyFirstIsolator/) | 3 バンド・アイソレーター（LR4 クロスオーバー / キルスイッチ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstKaraoke`](plugins/MyFirstKaraoke/) | センター除去 / センター抽出（カラオケ・ボーカル抜き） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLimiter`](plugins/MyFirstLimiter/) | ルックアヘッド・リミッター | VST3 / CLAP / Standalone / AU |
+| [`MyFirstLoudnessControl`](plugins/MyFirstLoudnessControl/) | 音量を下げても音のバランスを保つモニタリング・ボリューム | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLoudnessMeter`](plugins/MyFirstLoudnessMeter/) | ラウドネスメーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMidSideCompressor`](plugins/MyFirstMidSideCompressor/) | ミッド / サイドの独立コンプレッサー | VST3 / CLAP / Standalone / AU |
