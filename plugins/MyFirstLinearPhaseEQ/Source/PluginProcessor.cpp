@@ -215,8 +215,6 @@ void MyFirstLinearPhaseEQAudioProcessor::prepareToPlay (double sampleRate, int s
     smoothedWet.setCurrentAndTargetValue (bypassParameter->load() > 0.5f ? 0.0f : 1.0f);
 
     updateBinGains (sampleRate);
-
-    setLatencySamples (latencySamples());
 }
 
 void MyFirstLinearPhaseEQAudioProcessor::releaseResources()
@@ -455,7 +453,8 @@ bool MyFirstLinearPhaseEQAudioProcessor::isMidiEffect() const { return false; }
 
 double MyFirstLinearPhaseEQAudioProcessor::getTailLengthSeconds() const
 {
-    return (double) latencySamples() / 48000.0;
+    const auto rate = getSampleRate();
+    return (double) latencySamples() / (rate > 0.0 ? rate : 48000.0);
 }
 
 //==============================================================================
