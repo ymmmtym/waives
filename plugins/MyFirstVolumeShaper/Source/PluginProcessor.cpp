@@ -178,7 +178,11 @@ float MyFirstVolumeShaperAudioProcessor::computeEnvelope (float phaseInCycle) co
     const auto offset = offsetParameter->load() * 0.01f;
 
     auto phase = phaseInCycle + offset;
-    phase -= std::floor (phase);
+
+    // The cycle end is kept as 1.0: it is the same instant as 0.0, but the
+    // envelope jumps there, and the display closes its curve on the last pixel.
+    if (phase > 1.0f || phase < 0.0f)
+        phase -= std::floor (phase);
 
     return 1.0f - depth * (1.0f - shapeValue (shape, phase, curve));
 }
