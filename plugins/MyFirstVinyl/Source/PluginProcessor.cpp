@@ -15,6 +15,24 @@ namespace
 
     juce::String formatDecibels (float value, int) { return juce::String (value, 1) + " dB"; }
 
+    // Clap-validator's param-conversions round-trips every parameter through its
+    // display string, so each format needs a parser that accepts the same units.
+    float parseValue (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+
+        if (trimmed.endsWithIgnoreCase ("kHz"))
+            return trimmed.dropLastCharacters (3).getFloatValue() * 1000.0f;
+
+        if (trimmed.endsWithIgnoreCase ("Hz"))
+            return trimmed.dropLastCharacters (2).getFloatValue();
+
+        if (trimmed.endsWithIgnoreCase ("dB"))
+            return trimmed.dropLastCharacters (2).getFloatValue();
+
+        return trimmed.getFloatValue();
+    }
+
     constexpr double rampSeconds = 0.02;
 
     // One slow turn per 1.8 s for wow, about seven per second for flutter.
@@ -53,49 +71,57 @@ MyFirstVinylAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::wow, versionHint }, "Wow",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 35.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction (formatPercent)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::flutter, versionHint }, "Flutter",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 20.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction (formatPercent)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::crackle, versionHint }, "Crackle",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 25.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction (formatPercent)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::hiss, versionHint }, "Hiss",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 15.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction (formatPercent)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::rumble, versionHint }, "Rumble",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 10.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction (formatPercent)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::tone, versionHint }, "Tone",
         juce::NormalisableRange<float> { 1000.0f, 20000.0f, 1.0f, 0.25f }, 18000.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::output, versionHint }, "Output",
         juce::NormalisableRange<float> { -18.0f, 18.0f, 0.1f }, 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")
-            .withStringFromValueFunction (formatDecibels)));
+            .withStringFromValueFunction (formatDecibels)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::mix, versionHint }, "Mix",
         juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 100.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")
-            .withStringFromValueFunction (formatPercent)));
+            .withStringFromValueFunction (formatPercent)
+            .withValueFromStringFunction (parseValue)));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::bypass, versionHint }, "Bypass", false));
