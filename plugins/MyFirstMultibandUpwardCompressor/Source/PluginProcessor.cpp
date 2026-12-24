@@ -24,6 +24,21 @@ namespace
         return juce::String (hertz, 0) + " Hz";
     }
 
+    // clap-validator's param-conversions round-trips text through the value, so
+    // the kHz labels have to parse back to hertz.
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+
+        if (trimmed.endsWithIgnoreCase ("kHz"))
+            return trimmed.dropLastCharacters (3).getFloatValue() * 1000.0f;
+
+        if (trimmed.endsWithIgnoreCase ("Hz"))
+            return trimmed.dropLastCharacters (2).getFloatValue();
+
+        return trimmed.getFloatValue();
+    }
+
     juce::String formatRatio (float ratio, int)
     {
         if (ratio <= 1.0001f)
@@ -65,13 +80,15 @@ MyFirstMultibandUpwardCompressorAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::lowCrossover, versionHint }, "Low Crossover",
         juce::NormalisableRange<float> { 40.0f, 800.0f, 1.0f }, 180.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::highCrossover, versionHint }, "High Crossover",
         juce::NormalisableRange<float> { 800.0f, 16000.0f, 10.0f }, 3000.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::threshold, versionHint }, "Threshold",
