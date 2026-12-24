@@ -185,12 +185,21 @@ int main()
         check (processor.getCurrentBoostDb (2) < 1.0f,
                "a 60 Hz tone is not lifted by the high band");
 
-        auto highTone = makeSine (0.01f, 10000.0, 1.0);
-        processAll (processor, highTone);
+        // A fresh instance: the 60 Hz tone's low-band envelope is still
+        // releasing, and it would lift the low band during the 10 kHz run.
+        MyFirstMultibandUpwardCompressorAudioProcessor highToneProcessor;
+        setParameterValue (highToneProcessor, ParamIDs::lowCrossover, 200.0f);
+        setParameterValue (highToneProcessor, ParamIDs::highCrossover, 2000.0f);
+        setParameterValue (highToneProcessor, ParamIDs::threshold, -30.0f);
+        setParameterValue (highToneProcessor, ParamIDs::ratio, 4.0f);
+        prepare (highToneProcessor);
 
-        check (processor.getCurrentBoostDb (2) > 6.0f,
+        auto highTone = makeSine (0.01f, 10000.0, 1.0);
+        processAll (highToneProcessor, highTone);
+
+        check (highToneProcessor.getCurrentBoostDb (2) > 6.0f,
                "a 10 kHz tone is lifted by the high band");
-        check (processor.getCurrentBoostDb (0) < 1.0f,
+        check (highToneProcessor.getCurrentBoostDb (0) < 1.0f,
                "a 10 kHz tone is not lifted by the low band");
     }
 
