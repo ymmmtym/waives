@@ -46,6 +46,20 @@ namespace
         return juce::String (percent) + (value < 0.0f ? " L" : " R");
     }
 
+    // The CLAP validator round-trips every parameter through its text, so the
+    // pan label has to parse back to the value it was made from.
+    float parsePan (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+
+        if (trimmed.startsWithIgnoreCase ("C"))
+            return 0.0f;
+
+        const auto percent = trimmed.retainCharacters ("0123456789.").getFloatValue();
+
+        return (trimmed.endsWithIgnoreCase ("L") ? -percent : percent) * 0.01f;
+    }
+
     // A balance law that is exactly unity at centre: moving a band only ever
     // attenuates the opposite side, so a centred band is a true pass-through.
     float balanceGainLeft (float pan) noexcept  { return pan > 0.0f ? 1.0f - pan : 1.0f; }
@@ -80,17 +94,23 @@ MyFirstSpectralPanAudioProcessor::createParameterLayout()
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::lowPan, versionHint }, "Low Pan",
         juce::NormalisableRange<float> { -1.0f, 1.0f, 0.001f }, 0.0f,
-        juce::AudioParameterFloatAttributes().withStringFromValueFunction (formatPan)));
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction (formatPan)
+            .withValueFromStringFunction (parsePan)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::midPan, versionHint }, "Mid Pan",
         juce::NormalisableRange<float> { -1.0f, 1.0f, 0.001f }, 0.0f,
-        juce::AudioParameterFloatAttributes().withStringFromValueFunction (formatPan)));
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction (formatPan)
+            .withValueFromStringFunction (parsePan)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::highPan, versionHint }, "High Pan",
         juce::NormalisableRange<float> { -1.0f, 1.0f, 0.001f }, 0.0f,
-        juce::AudioParameterFloatAttributes().withStringFromValueFunction (formatPan)));
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction (formatPan)
+            .withValueFromStringFunction (parsePan)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::output, versionHint }, "Output",
@@ -221,6 +241,7 @@ void MyFirstSpectralPanAudioProcessor::processBlockBypassed (juce::AudioBuffer<f
 void MyFirstSpectralPanAudioProcessor::processInternal (juce::AudioBuffer<float>& buffer,
                                                         bool forceBypass)
 {
+    const juce::ScopedNoDenormals noDenormals;
     const auto numSamples = buffer.getNumSamples();
     const auto numChannels = buffer.getNumChannels();
 
