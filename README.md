@@ -101,6 +101,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstSpectralDenoiser`](plugins/MyFirstSpectralDenoiser/) | STFT noise reduction with a learned noise profile | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralFreeze`](plugins/MyFirstSpectralFreeze/) | スペクトラム・フリーズ（スペクトル保持 / ブラー / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralGate`](plugins/MyFirstSpectralGate/) | スペクトルノイズゲート（STFT デノイザー） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstSpectralPan`](plugins/MyFirstSpectralPan/) | 3-band frequency-dependent panner | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectrogram`](plugins/MyFirstSpectrogram/) | リアルタイム・スペクトログラム（滝表示） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectrumAnalyzer`](plugins/MyFirstSpectrumAnalyzer/) | リアルタイム・スペクトラムアナライザ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpringReverb`](plugins/MyFirstSpringReverb/) | スプリング・リバーブ | VST3 / CLAP / Standalone / AU |
