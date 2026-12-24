@@ -22,6 +22,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstCabinetSim`](plugins/MyFirstCabinetSim/) | キャビネット / スピーカーシミュレーター（モデル切替・マイク位置・ドライブ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCenterExtractor`](plugins/MyFirstCenterExtractor/) | bass-preserving centre extractor / vocal remover | VST3 / CLAP / Standalone / AU |
 | [`MyFirstChannelStrip`](plugins/MyFirstChannelStrip/) | チャンネルストリップ（HPF / 3 バンド EQ / コンプレッサー） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstChordDetector`](plugins/MyFirstChordDetector/) | 入力のコードをリアルタイムに表示する解析プラグイン | VST3 / CLAP / Standalone / AU |
 | [`MyFirstChorus`](plugins/MyFirstChorus/) | ステレオ・コーラス（直角位相 LFO / フィードバック / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstClipper`](plugins/MyFirstClipper/) | ソフトニー・クリッパー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCombFilter`](plugins/MyFirstCombFilter/) | チューニング式コンフィルター（フィードバック / ダンピング / 極性） | VST3 / CLAP / Standalone / AU |
@@ -40,13 +41,16 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstDoubler`](plugins/MyFirstDoubler/) | オートマチック・ダブル・トラッキング（ADT） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDucker`](plugins/MyFirstDucker/) | sidechain ducker with hold, attack and release | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDynamicEQ`](plugins/MyFirstDynamicEQ/) | ダイナミック EQ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstDynamicWidth`](plugins/MyFirstDynamicWidth/) | サイド信号に追従するダイナミック・ステレオ幅 | VST3 / CLAP / Standalone / AU |
 | [`MyFirstExciter`](plugins/MyFirstExciter/) | スプリットバンド・ハーモニック・エキサイター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstExpander`](plugins/MyFirstExpander/) | ダウンウォード・エキスパンダー（ソフトニー / レンジ / GR メーター） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFETCompressor`](plugins/MyFirstFETCompressor/) | FET 風ピークコンプレッサー（入力ドライブ / サイドチェイン HPF） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFeedbackSuppressor`](plugins/MyFirstFeedbackSuppressor/) | 自動ハウリング抑制（自己解放ノッチ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFlanger`](plugins/MyFirstFlanger/) | ステレオ・フランジャー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFormantFilter`](plugins/MyFirstFormantFilter/) | 母音フォルマントフィルタ（A/E/I/O/U モーフ） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstFormantShifter`](plugins/MyFirstFormantShifter/) | ピッチを変えずにフォルマントだけ動かすシフター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstFrequencyShifter`](plugins/MyFirstFrequencyShifter/) | 周波数シフター（Bode 方式） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstFuzz`](plugins/MyFirstFuzz/) | 非対称シリコン・ファズ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstGainUtility`](plugins/MyFirstGainUtility/) | ゲイン・ユーティリティ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstGatedReverb`](plugins/MyFirstGatedReverb/) | ゲート付きリバーブ（プリディレイ / トーン / スレッショルド・ホールド・リリース） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstGoniometer`](plugins/MyFirstGoniometer/) | ステレオ・ベクトルスコープ（ゴニオメーター） | VST3 / CLAP / Standalone / AU |
@@ -69,6 +73,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstMultiTapDelay`](plugins/MyFirstMultiTapDelay/) | マルチタップ・ディレイ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultibandCompressor`](plugins/MyFirstMultibandCompressor/) | 3 バンド・コンプレッサー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultibandDelay`](plugins/MyFirstMultibandDelay/) | 3 バンド・マルチバンドディレイ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstMultibandExpander`](plugins/MyFirstMultibandExpander/) | three-band downward expander | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultibandGate`](plugins/MyFirstMultibandGate/) | 3 バンドのマルチバンドゲート | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultibandImager`](plugins/MyFirstMultibandImager/) | three-band stereo width with adjustable crossovers | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMultibandLimiter`](plugins/MyFirstMultibandLimiter/) | 3 バンド・ルックアヘッド・リミッター | VST3 / CLAP / Standalone / AU |
@@ -83,6 +88,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstPitchShifter`](plugins/MyFirstPitchShifter/) | グラニュラー・ピッチシフター（±12 半音 / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstPlateReverb`](plugins/MyFirstPlateReverb/) | Dattorro プレート・リバーブ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstPseudoStereo`](plugins/MyFirstPseudoStereo/) | モノラル音源をモノ互換のまま広げる疑似ステレオ | VST3 / CLAP / Standalone / AU |
+| [`MyFirstPultecEQ`](plugins/MyFirstPultecEQ/) | パッシブ型 EQ（ロー・ブースト／アッテネートの相互作用） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstResonanceSuppressor`](plugins/MyFirstResonanceSuppressor/) | 自動レゾナンス・サプレッサー（10 バンド検出） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstResonator`](plugins/MyFirstResonator/) | チューニング式レゾネーター・バンク | VST3 / CLAP / Standalone / AU |
 | [`MyFirstReverb`](plugins/MyFirstReverb/) | FDN リバーブ | VST3 / CLAP / Standalone / AU |
@@ -105,12 +111,14 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstTapeEcho`](plugins/MyFirstTapeEcho/) | テープ・エコー（ワウ・フラッター / フィードバックのサチュレーション / トーン） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeMachine`](plugins/MyFirstTapeMachine/) | テープ・シミュレーター（サチュレーション / ワウ・フラッター / ヒス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTapeStop`](plugins/MyFirstTapeStop/) | テープストップ（スピンダウン / スピンアップ） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstTempoDetector`](plugins/MyFirstTempoDetector/) | オンセット包絡の自己相関によるテンポ（BPM）検出メーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTiltEQ`](plugins/MyFirstTiltEQ/) | 1 ノブのティルト EQ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstToneGenerator`](plugins/MyFirstToneGenerator/) | 信号ジェネレーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTranceGate`](plugins/MyFirstTranceGate/) | テンポ同期 16 ステップ・リズムゲート | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTransientEQ`](plugins/MyFirstTransientEQ/) | トランジェント / トーナルの分離 EQ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTransientShaper`](plugins/MyFirstTransientShaper/) | トランジェント・シェイパー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTremolo`](plugins/MyFirstTremolo/) | ステレオ・トレモロ / オートパン | VST3 / CLAP / Standalone / AU |
+| [`MyFirstTruePeakLimiter`](plugins/MyFirstTruePeakLimiter/) | 4 倍オーバーサンプリングのトゥルーピーク・リミッター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTruePeakMeter`](plugins/MyFirstTruePeakMeter/) | トゥルーピーク（インターサンプルピーク）メーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTubeAmp`](plugins/MyFirstTubeAmp/) | 真空管アンプ（2 段の真空管 / トーン・スタック / サグ / キャビネット） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstTuner`](plugins/MyFirstTuner/) | クロマチックチューナー（A4 レファレンス可変） | VST3 / CLAP / Standalone / AU |
