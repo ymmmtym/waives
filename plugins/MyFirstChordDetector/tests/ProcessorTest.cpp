@@ -50,6 +50,9 @@ namespace
                                         float amplitudePerNote)
     {
         juce::AudioBuffer<float> buffer (2, (int) (sampleRate * seconds));
+        // AudioBuffer allocates without zeroing, and the partials are added
+        // into it; without this the heap residue is part of the chord.
+        buffer.clear();
 
         for (const auto note : notes)
         {
