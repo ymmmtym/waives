@@ -80,6 +80,9 @@ private:
     void processInternal (juce::AudioBuffer<float>& buffer, bool forceBypass);
     void resetCurves() noexcept;
     void updateCurve (bool learnRef, bool learnSource, float amountNow) noexcept;
+    void buildBellSolution (double sampleRate) noexcept;
+    static float responseDb (const waives::dsp::Coefficients& coefficients,
+                             double sampleRate, double frequency) noexcept;
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -104,6 +107,11 @@ private:
     std::array<float, (size_t) numBands> referenceDb {};
     std::array<float, (size_t) numBands> sourceDb {};
     std::array<float, (size_t) numBands> curveDb {};
+    // The bells overlap, so the gain of one band is heard by its neighbours.
+    // bellSolution is the inverse of that overlap: the curve is a request for the
+    // response at the band centres, and the solution is the bell gain that gets
+    // there.
+    std::array<std::array<float, (size_t) numBands>, (size_t) numBands> bellSolution {};
     std::array<std::atomic<float>, (size_t) numBands> publishedCurve;
 
     float energyCoefficient = 0.0f;

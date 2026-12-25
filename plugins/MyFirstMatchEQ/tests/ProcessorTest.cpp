@@ -139,6 +139,7 @@ int main()
     {
         const auto gain = measureGainDb (100.0f, 100.0);
 
+
         check (std::abs (gain) < 1.5, "a band with no learned content stays at unity");
     }
 
@@ -149,7 +150,8 @@ int main()
         const auto full = measureGainDb (100.0f, 1000.0);
         const auto half = measureGainDb (50.0f, 1000.0);
 
-        check (half > 0.4 * full && half < 0.8 * full, "50 % applies about half the curve");
+        check (half > 8.0 && half < 11.5 && half < full,
+               "50 % applies half of the 20 dB difference (the full curve hits the clamp)");
 
         MyFirstMatchEQAudioProcessor processor;
         prepare (processor);
@@ -191,6 +193,10 @@ int main()
         learnReferenceOverSource (processor, 100.0f);
         setParameterValue (processor, ParamIDs::bypass, 1.0f);
 
+        // The bypass ramps the wet signal down over 20 ms; settle it first.
+        auto warmUp = makeSine (1000.0, 0.1, 0.2f);
+        processAll (processor, warmUp);
+
         auto buffer = makeSine (1000.0, 0.5, 0.2f);
         const auto reference = buffer;
         processAll (processor, buffer);
@@ -228,6 +234,12 @@ int main()
         MyFirstMatchEQAudioProcessor processor;
         prepare (processor);
         learnReferenceOverSource (processor, 100.0f);
+
+        // The bells still hold the learned tone, so let the tail decay in one
+        // block before measuring: they are filters, not a gate.
+        juce::AudioBuffer<float> settle (2, (int) (sampleRate * 0.2));
+        settle.clear();
+        processAll (processor, settle);
 
         juce::AudioBuffer<float> silence (2, (int) (sampleRate * 0.2));
         silence.clear();

@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 
 #include <cmath>
+#include <complex>
 
 namespace
 {
@@ -13,11 +14,20 @@ namespace
     constexpr float lowestBandHz  = 40.0f;
     constexpr float highestBandHz = 16000.0f;
 
-    constexpr double analysisQ = 2.2;
+    // Narrow enough that a 1 kHz tone does not light up the bands two octaves
+    // away, which would otherwise learn the same reference-source difference.
+    constexpr double analysisQ = 4.0;
     constexpr double applyQ    = 2.0;
 
     // A band the reference simply does not contain must not blow the output up.
     constexpr float maxCorrectionDb = 12.0f;
+
+    // A band this far below the source's loudest band is measuring leakage
+    // rather than a tonal difference, so its correction fades out. The ratio of
+    // two leakages is the same as the ratio of the two signals, so without the
+    // gate every band a tone leaks into learns the whole difference.
+    constexpr float presenceRangeDb = 12.0f;
+    constexpr float presenceFadeDb  = 12.0f;
 
     constexpr float energyTimeSeconds = 0.12f;
     constexpr float curveSmoothing    = 0.2f;
@@ -125,6 +135,7 @@ void MyFirstMatchEQAudioProcessor::prepareToPlay (double sampleRate, int samples
         publishedCurve[(size_t) band].store (0.0f, std::memory_order_relaxed);
     }
 
+    buildBellSolution (sampleRate);
     curveWasFlat = true;
 }
 
@@ -186,12 +197,74 @@ void MyFirstMatchEQAudioProcessor::resetCurves() noexcept
     sourceLearned.store (false, std::memory_order_relaxed);
 }
 
+float MyFirstMatchEQAudioProcessor::responseDb (const waives::dsp::Coefficients& coefficients,
+                                               double sampleRate, double frequency) noexcept
+{
+    const auto omega = 2.0 * juce::MathConstants<double>::pi * frequency / sampleRate;
+    const std::complex<double> z = std::polar (1.0, -omega);
+
+    const auto numerator = (double) coefficients[0]
+                           + (double) coefficients[1] * z
+                           + (double) coefficients[2] * z * z;
+    const auto denominator = 1.0
+                             + (double) coefficients[3] * z
+                             + (double) coefficients[4] * z * z;
+
+    return (float) (20.0 * std::log10 (juce::jmax (std::abs (numerator / denominator), 1.0e-9)));
+}
+
+void MyFirstMatchEQAudioProcessor::buildBellSolution (double sampleRate) noexcept
+{
+    constexpr auto size = (size_t) numBands;
+
+    std::array<std::array<double, 2 * size>, size> augmented {};
+
+    for (size_t applied = 0; applied < size; ++applied)
+    {
+        const auto coefficients = waives::dsp::bell (sampleRate,
+                                                     (double) bandFrequencies[applied], 1.0, applyQ);
+
+        for (size_t heard = 0; heard < size; ++heard)
+            augmented[heard][applied] = (double) responseDb (coefficients, sampleRate,
+                                                             (double) bandFrequencies[heard]);
+
+        augmented[applied][size + applied] = 1.0;
+    }
+
+    for (size_t column = 0; column < size; ++column)
+    {
+        const auto pivot = augmented[column][column];
+
+        for (size_t index = 0; index < 2 * size; ++index)
+            augmented[column][index] /= pivot;
+
+        for (size_t row = 0; row < size; ++row)
+        {
+            if (row == column)
+                continue;
+
+            const auto factor = augmented[row][column];
+
+            if (std::abs (factor) < 1.0e-12)
+                continue;
+
+            for (size_t index = 0; index < 2 * size; ++index)
+                augmented[row][index] -= factor * augmented[column][index];
+        }
+    }
+
+    for (size_t row = 0; row < size; ++row)
+        for (size_t column = 0; column < size; ++column)
+            bellSolution[row][column] = (float) augmented[row][size + column];
+}
+
 void MyFirstMatchEQAudioProcessor::updateCurve (bool learnRef, bool learnSource,
                                                float amountNow) noexcept
 {
     const auto sampleRate = currentSampleRate.load (std::memory_order_relaxed);
 
     std::array<float, (size_t) numBands> target {};
+    float loudestSourceDb = silentFloorDb;
 
     for (int band = 0; band < numBands; ++band)
     {
@@ -211,23 +284,48 @@ void MyFirstMatchEQAudioProcessor::updateCurve (bool learnRef, bool learnSource,
             sourceHeld = true;
         }
 
-        target[index] = (referenceHeld && sourceHeld)
-                            ? juce::jlimit (-maxCorrectionDb, maxCorrectionDb,
-                                            (referenceDb[index] - sourceDb[index]) * amountNow)
-                            : 0.0f;
+        loudestSourceDb = juce::jmax (loudestSourceDb, sourceDb[index]);
     }
 
-    // The analysis filters overlap, so a 3-tap pass keeps a single narrow
-    // feature from turning into a comb.
     for (int band = 0; band < numBands; ++band)
     {
         const auto index = (size_t) band;
-        const auto lower = target[(size_t) juce::jmax (0, band - 1)];
-        const auto upper = target[(size_t) juce::jmin (numBands - 1, band + 1)];
-        const auto blended = 0.25f * lower + 0.5f * target[index] + 0.25f * upper;
 
-        curveDb[index] += curveSmoothing * (blended - curveDb[index]);
+        if (! (referenceHeld && sourceHeld))
+        {
+            target[index] = 0.0f;
+            continue;
+        }
+
+        const auto presence = juce::jlimit (0.0f, 1.0f,
+                                            (sourceDb[index] - (loudestSourceDb - presenceRangeDb))
+                                                / presenceFadeDb);
+
+        target[index] = juce::jlimit (-maxCorrectionDb, maxCorrectionDb,
+                                      (referenceDb[index] - sourceDb[index]) * amountNow * presence);
+    }
+
+    for (int band = 0; band < numBands; ++band)
+    {
+        const auto index = (size_t) band;
+
+        curveDb[index] += curveSmoothing * (target[index] - curveDb[index]);
         publishedCurve[index].store (curveDb[index], std::memory_order_relaxed);
+    }
+
+    // Sixteen serial bells each lift the bands around them, so applying the
+    // curve directly overshoots by several decibels. Solve the overlap instead:
+    // the bell gains whose summed response equals the curve at each band centre.
+    std::array<float, (size_t) numBands> bellGain {};
+
+    for (size_t band = 0; band < (size_t) numBands; ++band)
+    {
+        auto gain = 0.0f;
+
+        for (size_t other = 0; other < (size_t) numBands; ++other)
+            gain += bellSolution[band][other] * curveDb[other];
+
+        bellGain[band] = juce::jlimit (-2.0f * maxCorrectionDb, 2.0f * maxCorrectionDb, gain);
     }
 
     auto flat = true;
@@ -236,17 +334,17 @@ void MyFirstMatchEQAudioProcessor::updateCurve (bool learnRef, bool learnSource,
     {
         const auto index = (size_t) band;
 
-        if (std::abs (curveDb[index]) > 1.0e-3f)
+        if (std::abs (bellGain[index]) > 1.0e-3f)
             flat = false;
 
         for (auto& channel : applyFilters)
         {
-            if (std::abs (curveDb[index]) <= 1.0e-3f)
+            if (std::abs (bellGain[index]) <= 1.0e-3f)
                 channel[index].setCoefficients (waives::dsp::identity());
             else
                 channel[index].setCoefficients (
                     waives::dsp::bell (sampleRate, (double) bandFrequencies[index],
-                                       (double) curveDb[index], applyQ));
+                                       (double) bellGain[index], applyQ));
         }
     }
 
