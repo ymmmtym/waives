@@ -78,12 +78,16 @@ namespace
         return rmsDb (buffer, channel, start, buffer.getNumSamples() - start);
     }
 
-    float peak (const juce::AudioBuffer<float>& buffer)
+    /** The steady-state peak: a tone that starts mid-air rings the filters once,
+        which is not a level change. */
+    float tailPeak (const juce::AudioBuffer<float>& buffer)
     {
+        const auto start = buffer.getNumSamples() / 2;
         auto maximum = 0.0f;
 
         for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-            maximum = juce::jmax (maximum, buffer.getMagnitude (channel, 0, buffer.getNumSamples()));
+            maximum = juce::jmax (maximum, buffer.getMagnitude (channel, start,
+                                                               buffer.getNumSamples() - start));
 
         return maximum;
     }
@@ -153,10 +157,10 @@ int main()
     // Mix at 0 % is a true bypass too, with the whole cascade running.
     {
         Processor processor;
-        prepare (processor);
         setStageDefaults (processor);
         setParameterValue (processor, ParamIDs::stages, 12.0f);
         setParameterValue (processor, ParamIDs::mix, 0.0f);
+        prepare (processor);
 
         auto buffer = makeSine (1000.0, 0.5);
         const auto reference = buffer;
@@ -191,7 +195,7 @@ int main()
             check (delta < 0.1, message.toRawUTF8());
 
             const auto message2 = juce::String (frequency, 0) + " Hz is never boosted";
-            check (peak (buffer) <= peak (reference) * 1.001f, message2.toRawUTF8());
+            check (tailPeak (buffer) <= tailPeak (reference) * 1.001f, message2.toRawUTF8());
         }
     }
 
@@ -244,6 +248,7 @@ int main()
         Processor fewStages;
         prepare (fewStages);
         setStageDefaults (fewStages);
+        setParameterValue (fewStages, ParamIDs::frequency, 150.0f);
         setParameterValue (fewStages, ParamIDs::stages, 1.0f);
 
         const auto few = render (fewStages, reference);

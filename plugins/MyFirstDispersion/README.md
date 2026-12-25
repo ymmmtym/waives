@@ -38,7 +38,7 @@
 | Stages | `stages` | 0 – 12 | 6 | 縦続する段数。0 で素通し |
 | Mix | `mix` | 0 – 100 % | 100 % | ドライとディスパージョンのブレンド |
 | Output | `output` | -24 – +24 dB | 0 dB | 出力トリム |
-| Bypass | `bypass` | On / Off | Off | 20 ms のフェードで素通しへ戻す |
+| Bypass | `bypass` | On / Off | Off | 20 ms のフェードで素通しへ戻す（`OUTPUT` も素通し） |
 
 ## 使い方
 

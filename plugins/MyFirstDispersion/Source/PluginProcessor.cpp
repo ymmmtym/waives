@@ -200,10 +200,13 @@ void MyFirstDispersionAudioProcessor::processInternal (juce::AudioBuffer<float>&
         return;
 
     const auto stageCount = juce::jlimit (0, maxStages, (int) std::lround (stagesParameter->load()));
-    const auto mixTarget  = (forceBypass || bypassParameter->load() > 0.5f)
+    const auto bypassed   = forceBypass || bypassParameter->load() > 0.5f;
+    const auto mixTarget  = bypassed
                                 ? 0.0f
                                 : juce::jlimit (0.0f, 1.0f, mixParameter->load() * 0.01f);
-    const auto outputTarget = forceBypass
+    // Bypass is a plain passthrough, so the trim goes with it: a bypassed
+    // plugin must not change the level.
+    const auto outputTarget = bypassed
                                   ? 1.0f
                                   : juce::Decibels::decibelsToGain (outputParameter->load());
 
