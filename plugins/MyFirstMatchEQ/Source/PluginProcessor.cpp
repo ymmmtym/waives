@@ -387,8 +387,14 @@ void MyFirstMatchEQAudioProcessor::processInternal (juce::AudioBuffer<float>& bu
     if (currentSampleRate.load (std::memory_order_relaxed) <= 0.0)
         return;
 
-    if (clearParameter->load() > 0.5f)
+    // Edge triggered: a host that holds Clear at 1.0 must not wipe the learned
+    // curves on every block, which would also reset the filters continuously.
+    const auto clearHeld = clearParameter->load() > 0.5f;
+
+    if (clearHeld && ! clearWasHeld)
         resetCurves();
+
+    clearWasHeld = clearHeld;
 
     const auto learnRef = learnReferenceParameter->load() > 0.5f;
     const auto learnSource = learnSourceParameter->load() > 0.5f;

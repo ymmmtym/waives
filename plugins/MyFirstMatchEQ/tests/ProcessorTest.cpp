@@ -267,6 +267,30 @@ int main()
     }
 
     //==========================================================================
+    // A host that holds Clear at 1.0 clears once, not on every block.
+    {
+        MyFirstMatchEQAudioProcessor processor;
+        prepare (processor);
+        setParameterValue (processor, ParamIDs::clear, 1.0f);
+
+        auto buffer = makeSine (1000.0, 0.2, 0.2f);
+        processAll (processor, buffer);
+
+        check (! processor.hasReference() && ! processor.hasSource(),
+               "clear drops the learned curves");
+
+        setParameterValue (processor, ParamIDs::learnReference, 1.0f);
+        auto reference = makeSine (1000.0, 0.5, 0.5f);
+        processAll (processor, reference);
+        setParameterValue (processor, ParamIDs::learnReference, 0.0f);
+
+        check (processor.hasReference(),
+               "learning still works while clear is held, so clear is edge triggered");
+
+        setParameterValue (processor, ParamIDs::clear, 0.0f);
+    }
+
+    //==========================================================================
     // Learned curves survive a session round trip.
     {
         MyFirstMatchEQAudioProcessor processor;

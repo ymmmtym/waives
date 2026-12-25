@@ -118,6 +118,7 @@ private:
     bool  referenceHeld = false;
     bool  sourceHeld = false;
     bool  curveWasFlat = true;
+    bool  clearWasHeld = false;
 
     std::atomic<bool> referenceLearned { false };
     std::atomic<bool> sourceLearned { false };
