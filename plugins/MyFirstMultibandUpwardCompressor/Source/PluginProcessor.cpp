@@ -66,6 +66,11 @@ namespace
     // Bands this far down are leakage from the crossover or plain silence, not
     // material: lifting them only amplifies the noise floor.
     constexpr float boostFloorDb = -90.0f;
+
+    // A band this far below the loudest one carries under 2 % of the signal.
+    // At 60 Hz the mid branch of a 180 Hz crossover sits 38 dB down, and lifting
+    // that residue would only pump the mid meter with bass.
+    constexpr float relativeFloorDb = 35.0f;
 }
 
 //==============================================================================
@@ -163,15 +168,24 @@ void MyFirstMultibandUpwardCompressorAudioProcessor::updateCrossoverCoefficients
     const auto highFrequency = juce::jlimit (lowFrequency * 1.25f, 16000.0f,
                                              highCrossoverParameter->load());
 
-    const auto lowCoefficients  = waives::dsp::lowPass (sampleRate, (double) lowFrequency, butterworthQ);
-    const auto highCoefficients = waives::dsp::highPass (sampleRate, (double) highFrequency, butterworthQ);
+    const auto lowCoefficients      = waives::dsp::lowPass (sampleRate, (double) lowFrequency, butterworthQ);
+    const auto highSideCoefficients = waives::dsp::highPass (sampleRate, (double) lowFrequency, butterworthQ);
+    const auto midCoefficients      = waives::dsp::lowPass (sampleRate, (double) highFrequency, butterworthQ);
+    const auto highCoefficients     = waives::dsp::highPass (sampleRate, (double) highFrequency, butterworthQ);
 
-    for (auto& channel : channelFilters)
+    for (auto& split : splits)
     {
-        channel[0].first.setCoefficients (lowCoefficients);
-        channel[0].second.setCoefficients (lowCoefficients);
-        channel[1].first.setCoefficients (highCoefficients);
-        channel[1].second.setCoefficients (highCoefficients);
+        split.lowPass.first.setCoefficients (lowCoefficients);
+        split.lowPass.second.setCoefficients (lowCoefficients);
+
+        split.highSide.first.setCoefficients (highSideCoefficients);
+        split.highSide.second.setCoefficients (highSideCoefficients);
+
+        split.midPass.first.setCoefficients (midCoefficients);
+        split.midPass.second.setCoefficients (midCoefficients);
+
+        split.highPass.first.setCoefficients (highCoefficients);
+        split.highPass.second.setCoefficients (highCoefficients);
     }
 }
 
@@ -191,9 +205,8 @@ void MyFirstMultibandUpwardCompressorAudioProcessor::prepareToPlay (double sampl
                                               ? 0.0f
                                               : mixParameter->load() * 0.01f);
 
-    for (auto& channel : channelFilters)
-        for (auto& band : channel)
-            band.reset();
+    for (auto& split : splits)
+        split.reset();
 
     updateCrossoverCoefficients (sampleRate);
 
@@ -281,13 +294,8 @@ void MyFirstMultibandUpwardCompressorAudioProcessor::processInternal (juce::Audi
         {
             const auto input = buffer.getSample (channel, sample);
 
-            const auto lowSample  = channelFilters[(size_t) channel][0].process (input);
-            const auto highSample = channelFilters[(size_t) channel][1].process (input);
-
-            // Subtracting the two edges from the input leaves the mid band and,
-            // more importantly, keeps low + mid + high an exact copy of the
-            // input when no gain is applied.
-            const auto midSample = input - lowSample - highSample;
+            float lowSample = 0.0f, midSample = 0.0f, highSample = 0.0f;
+            splits[(size_t) channel].process (input, lowSample, midSample, highSample);
 
             low[(size_t) channel]  = lowSample;
             mid[(size_t) channel]  = midSample;
@@ -298,20 +306,33 @@ void MyFirstMultibandUpwardCompressorAudioProcessor::processInternal (juce::Audi
             peak[2] = juce::jmax (peak[2], std::abs (highSample));
         }
 
+        std::array<float, 3> levelDb {};
+
+        for (size_t band = 0; band < levelDb.size(); ++band)
+        {
+            // Priming an empty envelope with the measured peak keeps the first
+            // block of a loud signal from being lifted as if it were silence.
+            const auto coefficient = envelopes[band] <= 0.0f
+                                         ? 1.0f
+                                         : (peak[band] > envelopes[band] ? attackCoefficient
+                                                                         : releaseCoefficient);
+            envelopes[band] += (peak[band] - envelopes[band]) * coefficient;
+
+            levelDb[band] = 20.0f * std::log10 (juce::jmax (envelopes[band], silenceFloor));
+        }
+
+        const auto loudestLevelDb = juce::jmax (levelDb[0], levelDb[1], levelDb[2]);
+
         std::array<float, 3> bandGain {};
 
         for (size_t band = 0; band < bandGain.size(); ++band)
         {
-            const auto coefficient = peak[band] > envelopes[band] ? attackCoefficient
-                                                                  : releaseCoefficient;
-            envelopes[band] += (peak[band] - envelopes[band]) * coefficient;
-
-            const auto levelDb = 20.0f * std::log10 (juce::jmax (envelopes[band], silenceFloor));
-
             auto targetGainDb = 0.0f;
 
-            if (levelDb < threshold && levelDb > boostFloorDb)
-                targetGainDb = std::min ((threshold - levelDb) * slope, maxBoostDb);
+            if (levelDb[band] < threshold
+                && levelDb[band] > boostFloorDb
+                && levelDb[band] > loudestLevelDb - relativeFloorDb)
+                targetGainDb = std::min ((threshold - levelDb[band]) * slope, maxBoostDb);
 
             gainsDb[band] += (targetGainDb - gainsDb[band]) * gainCoefficient;
 

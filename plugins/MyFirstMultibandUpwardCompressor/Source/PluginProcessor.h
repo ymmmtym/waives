@@ -78,14 +78,34 @@ private:
     void updateCrossoverCoefficients (double sampleRate) noexcept;
 
     // Two cascaded 2nd-order Butterworth sections are a 4th-order
-    // Linkwitz-Riley band edge: in phase at the corner, so the low and high
-    // branches can be subtracted to leave the mid band.
+    // Linkwitz-Riley band edge.
     struct LinkwitzRiley4
     {
         void reset() noexcept { first.reset(); second.reset(); }
         float process (float x) noexcept { return second.processSample (first.processSample (x)); }
 
         waives::dsp::Biquad first, second;
+    };
+
+    // A series split: the mid band is the high side of the low crossover,
+    // lowpassed at the high crossover. Subtracting the edges from the input
+    // instead leaves the bass in the mid band, because an IIR lowpass passes
+    // 100 Hz at ~0 dB with a large phase shift, so `input - low` is not small.
+    // The bands then sum to an allpass rather than an exact copy of the input.
+    struct BandSplit
+    {
+        void reset() noexcept { lowPass.reset(); highSide.reset(); midPass.reset(); highPass.reset(); }
+
+        void process (float input, float& low, float& mid, float& high) noexcept
+        {
+            low = lowPass.process (input);
+
+            const auto rest = highSide.process (input);
+            mid  = midPass.process (rest);
+            high = highPass.process (rest);
+        }
+
+        LinkwitzRiley4 lowPass, highSide, midPass, highPass;
     };
 
     juce::AudioProcessorValueTreeState apvts;
@@ -103,10 +123,10 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedOutputGain;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedWet;
 
-    // [channel][band]: band 0 is the low branch, band 1 the high branch.
+    // [channel]
     static constexpr int maxChannels = 2;
 
-    std::array<std::array<LinkwitzRiley4, 2>, maxChannels> channelFilters;
+    std::array<BandSplit, maxChannels> splits;
 
     // One detector per band, linked across channels, so the stereo image stays
     // put: a loud left channel must not lift the right one differently.

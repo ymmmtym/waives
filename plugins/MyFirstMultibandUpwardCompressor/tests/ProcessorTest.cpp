@@ -107,20 +107,23 @@ namespace
 int main()
 {
     //==========================================================================
-    // A ratio of 1:1 is off, and the bands are subtracted so that they sum back
-    // to the input exactly. The plugin must then be transparent.
+    // With a ratio of 1:1 every gain stays at 0 dB, so the crossover has to
+    // recombine flat. The series split makes the bands all-pass: the level is
+    // preserved while the phase may move.
     {
         MyFirstMultibandUpwardCompressorAudioProcessor processor;
         setParameterValue (processor, ParamIDs::ratio, 1.0f);
         prepare (processor);
 
         auto buffer = makeSine (0.3f, 440.0, 0.5);
-        auto dry = buffer;
+        const auto inputRms = tailRms (buffer, 0.25);
 
         processAll (processor, buffer);
 
-        check (buffersMatch (buffer, dry, 1.0e-6f),
-               "ratio 1:1 leaves the signal untouched (subtractive crossover sums to unity)");
+        const auto gainDb = juce::Decibels::gainToDecibels (tailRms (buffer, 0.25) / inputRms);
+
+        check (std::abs (gainDb) < 0.05,
+               "ratio 1:1 keeps the crossover sum at unity gain");
     }
 
     //==========================================================================
@@ -168,7 +171,9 @@ int main()
 
     //==========================================================================
     // The crossover decides which band reacts: a 60 Hz tone must lift the low
-    // band only, a 10 kHz tone the high band only.
+    // band only, a 10 kHz tone the high band only. The other bands sit more than
+    // 35 dB down, so their detectors ignore the leakage instead of reporting a
+    // huge boost on a signal they barely carry.
     {
         MyFirstMultibandUpwardCompressorAudioProcessor processor;
         setParameterValue (processor, ParamIDs::lowCrossover, 200.0f);
@@ -178,12 +183,21 @@ int main()
         prepare (processor);
 
         auto lowTone = makeSine (0.01f, 60.0, 1.0);
+        const auto lowToneInputRms = tailRms (lowTone, 0.25);
         processAll (processor, lowTone);
 
         check (processor.getCurrentBoostDb (0) > 6.0f,
                "a 60 Hz tone is lifted by the low band");
+        check (processor.getCurrentBoostDb (1) < 1.0f,
+               "a 60 Hz tone is not lifted by the mid band");
         check (processor.getCurrentBoostDb (2) < 1.0f,
                "a 60 Hz tone is not lifted by the high band");
+
+        const auto lowToneGainDb = juce::Decibels::gainToDecibels (tailRms (lowTone, 0.25)
+                                                                   / lowToneInputRms);
+
+        check (std::abs (lowToneGainDb - processor.getCurrentBoostDb (0)) < 1.5f,
+               "a 60 Hz tone gets the low band's boost, not a second lift from the mid band");
 
         // A fresh instance: the 60 Hz tone's low-band envelope is still
         // releasing, and it would lift the low band during the 10 kHz run.
@@ -199,6 +213,8 @@ int main()
 
         check (highToneProcessor.getCurrentBoostDb (2) > 6.0f,
                "a 10 kHz tone is lifted by the high band");
+        check (highToneProcessor.getCurrentBoostDb (1) < 1.0f,
+               "a 10 kHz tone is not lifted by the mid band");
         check (highToneProcessor.getCurrentBoostDb (0) < 1.0f,
                "a 10 kHz tone is not lifted by the low band");
     }
