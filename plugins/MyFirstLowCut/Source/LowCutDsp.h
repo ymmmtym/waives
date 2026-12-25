@@ -25,6 +25,7 @@ namespace waives::lowcut
         void prepare (int numChannels)
         {
             stages.assign ((size_t) std::max (1, numChannels), Chain {});
+            removedStages.assign ((size_t) std::max (1, numChannels), Chain {});
             activeStages = 0;
             reset();
         }
@@ -32,6 +33,10 @@ namespace waives::lowcut
         void reset() noexcept
         {
             for (auto& chain : stages)
+                for (auto& biquad : chain)
+                    biquad.reset();
+
+            for (auto& chain : removedStages)
                 for (auto& biquad : chain)
                     biquad.reset();
         }
@@ -55,11 +60,16 @@ namespace waives::lowcut
                                    ? stageQ (stage + 1, numStages) * resonance
                                    : 0.7071067811865476;
                 coefficients[(size_t) stage] = waives::dsp::highPass (sampleRate, frequency, q);
+                removedCoefficients[(size_t) stage] = waives::dsp::lowPass (sampleRate, frequency, q);
             }
 
             for (auto& chain : stages)
                 for (int stage = 0; stage < maxStages; ++stage)
                     chain[(size_t) stage].setCoefficients (coefficients[(size_t) stage]);
+
+            for (auto& chain : removedStages)
+                for (int stage = 0; stage < maxStages; ++stage)
+                    chain[(size_t) stage].setCoefficients (removedCoefficients[(size_t) stage]);
         }
 
         float processChannel (int channel, float input) noexcept
@@ -76,13 +86,33 @@ namespace waives::lowcut
             return output;
         }
 
+        /** The band the high-pass takes away, as a low-pass of the same corner
+            and Q. Subtracting the high-pass output from the input is not the
+            same signal: the high-pass is minimum phase, so at 1 kHz its 20-odd
+            degrees of lead leave a -8 dB residue instead of silence. */
+        float processRemoved (int channel, float input) noexcept
+        {
+            if (channel < 0 || channel >= (int) removedStages.size())
+                return 0.0f;
+
+            auto& chain = removedStages[(size_t) channel];
+            auto output = input;
+
+            for (int stage = 0; stage < activeStages; ++stage)
+                output = chain[(size_t) stage].processSample (output);
+
+            return output;
+        }
+
         int getActiveStages() const noexcept { return activeStages; }
 
     private:
         using Chain = std::array<waives::dsp::Biquad, maxStages>;
 
         std::vector<Chain> stages;
+        std::vector<Chain> removedStages;
         std::array<waives::dsp::Coefficients, maxStages> coefficients {};
+        std::array<waives::dsp::Coefficients, maxStages> removedCoefficients {};
         int activeStages = 0;
     };
 }

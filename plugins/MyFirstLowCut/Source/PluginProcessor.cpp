@@ -161,9 +161,10 @@ void MyFirstLowCutAudioProcessor::processInternal (juce::AudioBuffer<float>& buf
             const auto dry = buffer.getSample (channel, sample);
             const auto filtered = engine.processChannel (channel, dry);
 
-            // The monitor blends the high-passed signal with its exact
-            // complement, so "Removed band" is what the filter takes away.
-            const auto effected = filtered + monitor * ((dry - filtered) - filtered);
+            // The monitor blends in the low-pass twin of the high-pass, so
+            // "Removed band" is what the filter takes away.
+            const auto removed = engine.processRemoved (channel, dry);
+            const auto effected = filtered + monitor * (removed - filtered);
             buffer.setSample (channel, sample, wet * effected + (1.0f - wet) * dry);
         }
     }
