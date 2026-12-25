@@ -144,6 +144,10 @@ private:
     std::vector<float> fftData;          // 2 * fftSize, interleaved complex
     std::vector<float> window;           // fftSize
     std::vector<float> tiltGains;        // numBins
+    // One hop of phase advance per bin: the two frames a fractional delay reads
+    // are one hop apart, so without this the blend cancels a steady tone.
+    std::vector<float> hopRotationReal;  // numBins
+    std::vector<float> hopRotationImaginary;
     float windowSum = 0.0f;
     float overlapNormalisation = 1.0f;
     float inverseTransformScale = 1.0f;

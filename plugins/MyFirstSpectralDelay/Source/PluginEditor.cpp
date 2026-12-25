@@ -13,17 +13,17 @@ namespace
     constexpr int knobHeight = 78;
     constexpr int textBoxHeight = 16;
 
-    const char* const parameterIDs[numKnobs] = { ParamIDs::delay, ParamIDs::spread,
-                                                 ParamIDs::feedback, ParamIDs::tone,
-                                                 ParamIDs::mix };
-    const char* const knobNames[numKnobs] = { "Delay", "Spread", "Feedback", "Tone", "Mix" };
+    const char* const parameterIDs[] = { ParamIDs::delay, ParamIDs::spread,
+                                         ParamIDs::feedback, ParamIDs::tone,
+                                         ParamIDs::mix };
+    const char* const knobNames[] = { "Delay", "Spread", "Feedback", "Tone", "Mix" };
 }
 
 //==============================================================================
 MyFirstSpectralDelayAudioProcessorEditor::MyFirstSpectralDelayAudioProcessorEditor (
-    MyFirstSpectralDelayAudioProcessor& processor)
-    : juce::AudioProcessorEditor (&processor),
-      apvts (processor.getValueTreeState())
+    MyFirstSpectralDelayAudioProcessor& processorToUse)
+    : juce::AudioProcessorEditor (&processorToUse),
+      apvts (processorToUse.getValueTreeState())
 {
     setSize (520, 210);
 

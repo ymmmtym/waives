@@ -126,6 +126,17 @@ void MyFirstSpectralDelayAudioProcessor::prepareToPlay (double sampleRate, int s
 
     tiltGains.assign ((size_t) numBins, 1.0f);
 
+    hopRotationReal.assign ((size_t) numBins, 1.0f);
+    hopRotationImaginary.assign ((size_t) numBins, 0.0f);
+
+    for (int bin = 0; bin < numBins; ++bin)
+    {
+        const auto angle = 2.0 * juce::MathConstants<double>::pi * (double) bin
+                           * (double) hopSize / (double) fftSize;
+        hopRotationReal[(size_t) bin] = (float) std::cos (angle);
+        hopRotationImaginary[(size_t) bin] = (float) std::sin (angle);
+    }
+
     for (auto& state : channels)
     {
         state.ring.assign ((size_t) fftSize, 0.0f);
@@ -272,8 +283,18 @@ void MyFirstSpectralDelayAudioProcessor::processFrame (int channel, float delayS
         const auto olderReal = state.historyReal[olderIndex];
         const auto olderImaginary = state.historyImaginary[olderIndex];
 
-        const auto wetReal = newerReal + fraction * (olderReal - newerReal);
-        const auto wetImaginary = newerImaginary + fraction * (olderImaginary - newerImaginary);
+        // The older frame is one hop behind, so its bins have turned by one hop
+        // of phase. Rotate it forward before blending: interpolating the raw
+        // complex values would cancel a steady tone instead of delaying it.
+        const auto rotateReal = hopRotationReal[(size_t) bin];
+        const auto rotateImaginary = hopRotationImaginary[(size_t) bin];
+
+        const auto olderAlignedReal = olderReal * rotateReal - olderImaginary * rotateImaginary;
+        const auto olderAlignedImaginary = olderReal * rotateImaginary + olderImaginary * rotateReal;
+
+        const auto wetReal = newerReal + fraction * (olderAlignedReal - newerReal);
+        const auto wetImaginary = newerImaginary
+                                  + fraction * (olderAlignedImaginary - newerImaginary);
 
         const auto inputReal = data[2 * bin];
         const auto inputImaginary = data[2 * bin + 1];
