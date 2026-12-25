@@ -1,0 +1,54 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <array>
+#include <memory>
+
+class MyFirstMultibandUpwardCompressorAudioProcessor;
+
+class MyFirstMultibandUpwardCompressorAudioProcessorEditor final : public juce::AudioProcessorEditor,
+                                                                  private juce::Timer
+{
+public:
+    explicit MyFirstMultibandUpwardCompressorAudioProcessorEditor (MyFirstMultibandUpwardCompressorAudioProcessor&);
+    ~MyFirstMultibandUpwardCompressorAudioProcessorEditor() override;
+
+    //==========================================================================
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    void timerCallback() override;
+    void updateStatusLabel();
+    void drawBandMeters (juce::Graphics& g, juce::Rectangle<int> area) const;
+
+    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
+
+    struct Knob
+    {
+        juce::Label  label;
+        juce::Slider slider;
+    };
+
+    MyFirstMultibandUpwardCompressorAudioProcessor& processorRef;
+    juce::AudioProcessorValueTreeState& apvts;
+
+    juce::Label titleLabel;
+    juce::Label statusLabel;
+
+    // Low / high crossover, threshold, ratio, attack, release, output, mix.
+    std::array<Knob, 8> knobs;
+
+    juce::ToggleButton bypassButton { "Bypass" };
+
+    // Declared after the sliders so they are destroyed first.
+    std::array<std::unique_ptr<SliderAttachment>, 8> attachments;
+    std::unique_ptr<ButtonAttachment> bypassAttachment;
+
+    juce::TooltipWindow tooltipWindow { this, 700 };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MyFirstMultibandUpwardCompressorAudioProcessorEditor)
+};
