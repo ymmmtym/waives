@@ -9,7 +9,7 @@ waives_add_plugin(MyFirstLowCut
     COMPANY_NAME      "MyAudioLab"
     BUNDLE_ID         "com.myaudiolab.myfirstlowcut"
     MANUFACTURER_CODE Myau
-    PLUGIN_CODE       Mflc
+    PLUGIN_CODE       Mfcu
     DESCRIPTION       "Steep low-cut filter with Butterworth slopes and a removed-band monitor"
     CLAP_ID           "com.myaudiolab.myfirstlowcut"
     CLAP_FEATURES     audio-effect filter stereo utility
