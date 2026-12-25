@@ -38,6 +38,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstDeReverb`](plugins/MyFirstDeReverb/) | 残響（アンビエンス）を短くするデリバーブ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDeclicker`](plugins/MyFirstDeclicker/) | クリック / ポップ除去（ルックアヘッド補間） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDeclipper`](plugins/MyFirstDeclipper/) | rebuilds the peaks of hard-clipped material | VST3 / CLAP / Standalone / AU |
+| [`MyFirstDispersion`](plugins/MyFirstDispersion/) | オールパス・ディスパージョン（フェイズ・スミア） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDither`](plugins/MyFirstDither/) | マスタリング用ディザ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDoubler`](plugins/MyFirstDoubler/) | オートマチック・ダブル・トラッキング（ADT） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDucker`](plugins/MyFirstDucker/) | sidechain ducker with hold, attack and release | VST3 / CLAP / Standalone / AU |
@@ -65,6 +66,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstLinearPhaseEQ`](plugins/MyFirstLinearPhaseEQ/) | 3 バンドのリニアフェイズ EQ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLoudnessControl`](plugins/MyFirstLoudnessControl/) | 音量を下げても音のバランスを保つモニタリング・ボリューム | VST3 / CLAP / Standalone / AU |
 | [`MyFirstLoudnessMeter`](plugins/MyFirstLoudnessMeter/) | ラウドネスメーター | VST3 / CLAP / Standalone / AU |
+| [`MyFirstLowCut`](plugins/MyFirstLowCut/) | 急峻なローカット | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMasteringEQ`](plugins/MyFirstMasteringEQ/) | 8 バンド・ピーキング EQ（マスタリング用） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMatchEQ`](plugins/MyFirstMatchEQ/) | スペクトラム・マッチ EQ（リファレンス学習 / ソース学習） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstMidSideCompressor`](plugins/MyFirstMidSideCompressor/) | ミッド / サイドの独立コンプレッサー | VST3 / CLAP / Standalone / AU |
@@ -101,6 +103,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstShimmerReverb`](plugins/MyFirstShimmerReverb/) | オクターブ上へ帰還するシマーリバーブ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSidechainFilter`](plugins/MyFirstSidechainFilter/) | key-signal high pass and low pass | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralCompressor`](plugins/MyFirstSpectralCompressor/) | FFT スペクトルコンプレッサー（bin 単位のダイナミクス） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstSpectralDelay`](plugins/MyFirstSpectralDelay/) | スペクトル・ディレイ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralDenoiser`](plugins/MyFirstSpectralDenoiser/) | STFT noise reduction with a learned noise profile | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralFreeze`](plugins/MyFirstSpectralFreeze/) | スペクトラム・フリーズ（スペクトル保持 / ブラー / ミックス） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstSpectralGate`](plugins/MyFirstSpectralGate/) | スペクトルノイズゲート（STFT デノイザー） | VST3 / CLAP / Standalone / AU |
