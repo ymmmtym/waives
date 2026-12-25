@@ -168,6 +168,11 @@ void MyFirstMultibandUpwardCompressorAudioProcessor::updateCrossoverCoefficients
     const auto highFrequency = juce::jlimit (lowFrequency * 1.25f, 16000.0f,
                                              highCrossoverParameter->load());
 
+    if (juce::exactlyEqual (sampleRate, lastCrossoverSampleRate)
+        && juce::exactlyEqual (lowFrequency, lastLowCrossoverHz)
+        && juce::exactlyEqual (highFrequency, lastHighCrossoverHz))
+        return;
+
     const auto lowCoefficients      = waives::dsp::lowPass (sampleRate, (double) lowFrequency, butterworthQ);
     const auto highSideCoefficients = waives::dsp::highPass (sampleRate, (double) lowFrequency, butterworthQ);
     const auto midCoefficients      = waives::dsp::lowPass (sampleRate, (double) highFrequency, butterworthQ);
@@ -187,6 +192,10 @@ void MyFirstMultibandUpwardCompressorAudioProcessor::updateCrossoverCoefficients
         split.highPass.first.setCoefficients (highCoefficients);
         split.highPass.second.setCoefficients (highCoefficients);
     }
+
+    lastCrossoverSampleRate = sampleRate;
+    lastLowCrossoverHz      = lowFrequency;
+    lastHighCrossoverHz     = highFrequency;
 }
 
 void MyFirstMultibandUpwardCompressorAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)

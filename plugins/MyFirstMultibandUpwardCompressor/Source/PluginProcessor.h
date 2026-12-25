@@ -130,6 +130,12 @@ private:
 
     // One detector per band, linked across channels, so the stereo image stays
     // put: a loud left channel must not lift the right one differently.
+    // Cached so the eight coefficient sets are only rebuilt when a crossover
+    // actually moves rather than on every block.
+    double lastCrossoverSampleRate = -1.0;
+    float  lastLowCrossoverHz      = -1.0f;
+    float  lastHighCrossoverHz     = -1.0f;
+
     std::array<float, 3> envelopes {};
     std::array<float, 3> gainsDb {};
 
