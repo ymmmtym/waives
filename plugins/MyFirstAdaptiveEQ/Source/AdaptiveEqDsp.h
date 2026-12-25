@@ -6,10 +6,13 @@
 
 namespace waives::adaptiveeq
 {
-    // Complementary three-band split: a 4th-order Butterworth low pass for the
-    // low band, then the remainder split again into mid and high. Summing the
-    // three bands with equal gains returns the input, so a neutral setting stays
-    // transparent instead of turning into an all-pass.
+    // Complementary three-band split: a 4th-order Linkwitz-Riley lowpass for the
+    // low band, then the high side of that crossover split again into mid and
+    // high. Every band comes from its own filter instead of a subtraction:
+    // `rest = input - low` still carries almost the full bass, because an IIR
+    // lowpass passes the low end at ~0 dB with a large phase shift. The bands
+    // sum to an allpass rather than to the input, which is the usual trade for a
+    // crossover that actually separates them.
     class BandSplit
     {
     public:
@@ -21,49 +24,57 @@ namespace waives::adaptiveeq
 
         void reset() noexcept
         {
-            for (auto& filter : lowStages)
-                filter.reset();
-
-            for (auto& filter : highStages)
-                filter.reset();
+            for (auto& band : filters)
+                for (auto& channel : band)
+                    for (auto& stage : channel)
+                        stage.reset();
         }
 
         void setCrossovers (double lowHz, double highHz) noexcept
         {
-            const auto lowCoefficients  = waives::dsp::lowPass (sampleRate, lowHz, butterworthQ);
-            const auto highCoefficients = waives::dsp::highPass (sampleRate, highHz, butterworthQ);
+            const std::array<std::array<float, 5>, 4> coefficientSets {
+                waives::dsp::lowPass (sampleRate, lowHz, butterworthQ),
+                waives::dsp::highPass (sampleRate, lowHz, butterworthQ),
+                waives::dsp::lowPass (sampleRate, highHz, butterworthQ),
+                waives::dsp::highPass (sampleRate, highHz, butterworthQ)
+            };
 
-            for (size_t index = 0; index < lowStages.size(); ++index)
-            {
-                lowStages[index].setCoefficients (lowCoefficients);
-                highStages[index].setCoefficients (highCoefficients);
-            }
+            for (size_t band = 0; band < filters.size(); ++band)
+                for (auto& channel : filters[band])
+                    for (auto& stage : channel)
+                        stage.setCoefficients (coefficientSets[band]);
         }
 
         void processSample (int channel, float input,
                             float& low, float& mid, float& high) noexcept
         {
-            const auto base = (size_t) (channel == 1 ? 2 : 0);
+            const auto index = (size_t) (channel == 1 ? 1 : 0);
 
-            auto lowBand = lowStages[base].processSample (input);
-            lowBand = lowStages[base + 1].processSample (lowBand);
+            low = cascade (filters[0][index], input);
 
-            const auto rest = input - lowBand;
-
-            auto highBand = highStages[base].processSample (rest);
-            highBand = highStages[base + 1].processSample (highBand);
-
-            low = lowBand;
-            high = highBand;
-            mid = rest - highBand;
+            const auto rest = cascade (filters[1][index], input);
+            mid  = cascade (filters[2][index], rest);
+            high = cascade (filters[3][index], rest);
         }
 
     private:
+        // Two cascaded Butterworth sections per band, i.e. a 4th-order
+        // Linkwitz-Riley edge.
+        static constexpr size_t stagesPerBand = 2;
+
+        static float cascade (std::array<waives::dsp::Biquad, stagesPerBand>& stages,
+                              float input) noexcept
+        {
+            for (auto& stage : stages)
+                input = stage.processSample (input);
+
+            return input;
+        }
+
         static constexpr double butterworthQ = 0.7071067811865476;
 
-        // Two cascaded biquads per channel, i.e. 4th order.
-        std::array<waives::dsp::Biquad, 4> lowStages;
-        std::array<waives::dsp::Biquad, 4> highStages;
+        // [band][channel][stage]: low, high side of the low crossover, mid, high.
+        std::array<std::array<std::array<waives::dsp::Biquad, stagesPerBand>, 2>, 4> filters;
 
         double sampleRate = 48000.0;
     };

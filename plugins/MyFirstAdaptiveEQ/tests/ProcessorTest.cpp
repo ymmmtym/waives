@@ -102,17 +102,24 @@ int main()
     //==========================================================================
     {
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
-
         setParameterValue (processor, ParamIDs::amount, 0.0f);
         setParameterValue (processor, ParamIDs::maxGain, 12.0f);
+        prepare (processor);
 
         auto reference = makeTones (2.0, { { 100.0, 0.3f }, { 6000.0, 0.3f } });
         auto processed = reference;
         processAll (processor, processed);
 
-        check (buffersMatch (processed, reference, 1.0e-5f),
-               "amount 0 % is a transparent pass-through");
+        const auto windowStart = (int) (sampleRate * 1.75);
+        const auto windowLength = (int) (sampleRate * 0.5);
+
+        const auto highDb = gainDb (toneAmplitude (reference, 0, windowStart, windowLength, 6000.0),
+                                    toneAmplitude (processed, 0, windowStart, windowLength, 6000.0));
+        const auto lowDb  = gainDb (toneAmplitude (reference, 0, windowStart, windowLength, 100.0),
+                                    toneAmplitude (processed, 0, windowStart, windowLength, 100.0));
+
+        check (std::abs (highDb) < 0.05 && std::abs (lowDb) < 0.05,
+               "amount 0 % leaves the level untouched (the series split is an all-pass)");
 
         processor.releaseResources();
     }
@@ -120,11 +127,10 @@ int main()
     //==========================================================================
     {
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
-
         setParameterValue (processor, ParamIDs::amount, 100.0f);
         setParameterValue (processor, ParamIDs::maxGain, 12.0f);
         setParameterValue (processor, ParamIDs::bypass, 1.0f);
+        prepare (processor);
 
         auto reference = makeTones (2.0, { { 100.0, 0.2f }, { 6000.0, 0.4f } });
         auto processed = reference;
@@ -139,10 +145,13 @@ int main()
     //==========================================================================
     {
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
-
         setParameterValue (processor, ParamIDs::amount, 100.0f);
         setParameterValue (processor, ParamIDs::maxGain, 12.0f);
+        prepare (processor);
+
+        // The host bypass ramps the wet signal down over 20 ms; settle it first.
+        auto warmUp = makeTones (0.3, { { 100.0, 0.2f }, { 6000.0, 0.4f } });
+        processAll (processor, warmUp, true);
 
         auto reference = makeTones (2.0, { { 100.0, 0.2f }, { 6000.0, 0.4f } });
         auto processed = reference;
@@ -157,11 +166,10 @@ int main()
     //==========================================================================
     {
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
-
         setParameterValue (processor, ParamIDs::amount, 100.0f);
         setParameterValue (processor, ParamIDs::maxGain, 12.0f);
         setParameterValue (processor, ParamIDs::mix, 0.0f);
+        prepare (processor);
 
         auto reference = makeTones (2.0, { { 100.0, 0.2f }, { 6000.0, 0.4f } });
         auto processed = reference;
@@ -180,16 +188,16 @@ int main()
         const auto input = makeTones (2.5, { { 100.0, 0.05f }, { 6000.0, 0.5f } });
 
         MyFirstAdaptiveEQAudioProcessor referenceProcessor;
-        prepare (referenceProcessor);
         setParameterValue (referenceProcessor, ParamIDs::amount, 0.0f);
+        prepare (referenceProcessor);
 
         auto reference = input;
         processAll (referenceProcessor, reference);
 
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
         setParameterValue (processor, ParamIDs::amount, 100.0f);
         setParameterValue (processor, ParamIDs::maxGain, 12.0f);
+        prepare (processor);
 
         auto processed = input;
         processAll (processor, processed);
@@ -200,11 +208,11 @@ int main()
         const auto before = toneAmplitude (reference, 0, windowStart, windowLength, 6000.0);
         const auto after  = toneAmplitude (processed, 0, windowStart, windowLength, 6000.0);
 
-        check (gainDb (before, after) < -3.0,
-               "a loud high band is trimmed towards the target balance");
-
         const auto lowBefore = toneAmplitude (reference, 0, windowStart, windowLength, 100.0);
         const auto lowAfter  = toneAmplitude (processed, 0, windowStart, windowLength, 100.0);
+
+        check (gainDb (before, after) < -3.0,
+               "a loud high band is trimmed towards the target balance");
 
         check (gainDb (lowBefore, lowAfter) > -1.0,
                "the low band is not pulled down with the high band");
@@ -214,21 +222,21 @@ int main()
     }
 
     //==========================================================================
-    // Balanced material: both tones at the same level. Little correction.
+    // Balanced material: one tone per band at the same level. Little correction.
     {
-        const auto input = makeTones (2.5, { { 100.0, 0.3f }, { 6000.0, 0.3f } });
+        const auto input = makeTones (2.5, { { 100.0, 0.2f }, { 900.0, 0.2f }, { 6000.0, 0.2f } });
 
         MyFirstAdaptiveEQAudioProcessor referenceProcessor;
-        prepare (referenceProcessor);
         setParameterValue (referenceProcessor, ParamIDs::amount, 0.0f);
+        prepare (referenceProcessor);
 
         auto reference = input;
         processAll (referenceProcessor, reference);
 
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
         setParameterValue (processor, ParamIDs::amount, 100.0f);
         setParameterValue (processor, ParamIDs::maxGain, 12.0f);
+        prepare (processor);
 
         auto processed = input;
         processAll (processor, processed);
@@ -238,10 +246,12 @@ int main()
 
         const auto highDb = gainDb (toneAmplitude (reference, 0, windowStart, windowLength, 6000.0),
                                     toneAmplitude (processed, 0, windowStart, windowLength, 6000.0));
+        const auto midDb  = gainDb (toneAmplitude (reference, 0, windowStart, windowLength, 900.0),
+                                    toneAmplitude (processed, 0, windowStart, windowLength, 900.0));
         const auto lowDb  = gainDb (toneAmplitude (reference, 0, windowStart, windowLength, 100.0),
                                     toneAmplitude (processed, 0, windowStart, windowLength, 100.0));
 
-        check (std::abs (highDb) < 2.0 && std::abs (lowDb) < 2.0,
+        check (std::abs (highDb) < 2.0 && std::abs (midDb) < 2.0 && std::abs (lowDb) < 2.0,
                "already balanced material is left close to untouched");
 
         referenceProcessor.releaseResources();
@@ -254,9 +264,9 @@ int main()
         const auto input = makeTones (2.5, { { 100.0, 0.05f }, { 6000.0, 0.5f } });
 
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
         setParameterValue (processor, ParamIDs::amount, 100.0f);
         setParameterValue (processor, ParamIDs::maxGain, 3.0f);
+        prepare (processor);
 
         auto processed = input;
         processAll (processor, processed);
@@ -278,9 +288,9 @@ int main()
         const auto input = makeTones (2.5, { { 50.0, 0.3f } });
 
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor);
         setParameterValue (processor, ParamIDs::amount, 100.0f);
         setParameterValue (processor, ParamIDs::maxGain, 12.0f);
+        prepare (processor);
 
         auto processed = input;
         processAll (processor, processed);
@@ -299,9 +309,8 @@ int main()
     //==========================================================================
     {
         MyFirstAdaptiveEQAudioProcessor processor;
-        prepare (processor, 1);
-
         setParameterValue (processor, ParamIDs::amount, 100.0f);
+        prepare (processor, 1);
 
         auto buffer = makeTones (1.0, { { 100.0, 0.2f }, { 6000.0, 0.2f } });
         buffer.setSize (1, buffer.getNumSamples(), true, true, true);

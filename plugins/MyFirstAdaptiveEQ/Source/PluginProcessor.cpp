@@ -27,6 +27,10 @@ namespace
     // left alone, so the detector does not chase the noise floor.
     constexpr float activeRangeDb = 30.0f;
 
+    // Lifting a band this far below the loudest one only amplifies crossover
+    // leakage: a mid boost would put back the energy the high band just cut.
+    constexpr float boostRangeDb = 20.0f;
+
     // Below this the programme is silence; correcting it would only boost hiss.
     constexpr float silenceFloorDb = -70.0f;
 
@@ -174,7 +178,7 @@ void MyFirstAdaptiveEQAudioProcessor::updateGains() noexcept
     const auto loudestDb = juce::jmax (bandDb[0], bandDb[1], bandDb[2]);
 
     std::array<bool, 3> active {};
-    float meanDb = 0.0f;
+    float sumDb = 0.0f;
     int activeCount = 0;
 
     for (size_t band = 0; band < active.size(); ++band)
@@ -183,7 +187,7 @@ void MyFirstAdaptiveEQAudioProcessor::updateGains() noexcept
 
         if (active[band])
         {
-            meanDb += bandDb[band];
+            sumDb += bandDb[band];
             ++activeCount;
         }
     }
@@ -191,7 +195,9 @@ void MyFirstAdaptiveEQAudioProcessor::updateGains() noexcept
     if (activeCount == 0)
         return;
 
-    meanDb /= (float) activeCount;
+    // The reference is the decibel mean of the bands that are present, so a
+    // lone band reads as already balanced and nothing is cut.
+    const auto meanDb = sumDb / (float) activeCount;
 
     for (size_t band = 0; band < active.size(); ++band)
     {
@@ -199,6 +205,9 @@ void MyFirstAdaptiveEQAudioProcessor::updateGains() noexcept
 
         if (active[band])
             targetDb = currentAmount * (meanDb + targetOffsetDb[band] - bandDb[band]);
+
+        if (targetDb > 0.0f && bandDb[band] < loudestDb - boostRangeDb)
+            targetDb = 0.0f;
 
         smoothedGainDb[band].setTargetValue (
             juce::jlimit (-currentMaxGain, currentMaxGain, targetDb));
