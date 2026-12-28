@@ -35,6 +35,10 @@ namespace
 
     juce::String formatPercent (float percent, int) { return juce::String (percent, 0) + " %"; }
 
+    // Two decimals round-trip through getValueForText(); the default seven
+    // significant digits come back one digit off and clap-validator rejects it.
+    juce::String formatQ (float q, int) { return juce::String (q, 2); }
+
     float parsePercent (const juce::String& text) { return text.trim().getFloatValue(); }
 
     juce::String formatDecibels (float db, int) { return juce::String (db, 2) + " dB"; }
@@ -84,7 +88,9 @@ MyFirstRiserAudioProcessor::createParameterLayout()
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::resonance, versionHint }, "Resonance",
         makeLogRange (0.5f, 12.0f, 3.0f), 3.0f,
-        juce::AudioParameterFloatAttributes().withLabel ("Q")));
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction (formatQ)
+            .withValueFromStringFunction ([] (const juce::String& text) { return text.getFloatValue(); })));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::shape, versionHint }, "Shape",
