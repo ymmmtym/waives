@@ -333,11 +333,13 @@ int main()
         prepare (processor);
 
         auto* attack = processor.getValueTreeState().getParameter (ParamIDs::attack);
+        auto* release = processor.getValueTreeState().getParameter (ParamIDs::release);
         auto* threshold = processor.getValueTreeState().getParameter (ParamIDs::midThreshold);
 
         check (attack->getText (attack->getValueForText ("20 ms"), 32) == "20.0 ms",
                "milliseconds parse as milliseconds, not seconds");
-        check (attack->getText (attack->getValueForText ("1.50 s"), 32) == "1.50 s",
+        // ATTACK stops at 100 ms, so the seconds case has to use RELEASE.
+        check (release->getText (release->getValueForText ("1.50 s"), 32) == "1.50 s",
                "seconds parse as seconds");
         check (threshold->getText (threshold->getValueForText ("-24.50 dB"), 32) == "-24.50 dB",
                "decibel text round-trips through the parameter");
