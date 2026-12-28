@@ -153,6 +153,70 @@ namespace
                "side = Left moves the cue to the left channel only");
     }
 
+    void processRange (MyFirstHaasPannerAudioProcessor& processor,
+                       juce::AudioBuffer<float>& buffer,
+                       int start,
+                       int length)
+    {
+        juce::MidiBuffer midi;
+
+        for (int offset = 0; offset < length; offset += blockSize)
+        {
+            const auto chunk = juce::jmin (blockSize, length - offset);
+
+            juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(),
+                                           buffer.getNumChannels(), start + offset, chunk);
+            processor.processBlock (view, midi);
+        }
+    }
+
+    void testSideChangeRamps()
+    {
+        MyFirstHaasPannerAudioProcessor processor;
+        setParameterValue (processor, ParamIDs::delay, 12.0f);
+        setParameterValue (processor, ParamIDs::mix, 100.0f);
+        setParameterValue (processor, ParamIDs::side, 0.0f);
+        prepare (processor);
+
+        MyFirstHaasPannerAudioProcessor reference;
+        setParameterValue (reference, ParamIDs::delay, 12.0f);
+        setParameterValue (reference, ParamIDs::mix, 100.0f);
+        setParameterValue (reference, ParamIDs::side, 1.0f);
+        prepare (reference);
+
+        auto buffer = makeSine (200.0, 0.6);
+        auto referenceBuffer = makeSine (200.0, 0.6);
+
+        const auto flipAt = (int) (sampleRate * 0.3);
+        const auto total  = buffer.getNumSamples();
+
+        processRange (processor, buffer, 0, flipAt);
+        setParameterValue (processor, ParamIDs::side, 1.0f);
+        processRange (processor, buffer, flipAt, total - flipAt);
+        processAll (reference, referenceBuffer);
+
+        auto maxStep = 0.0f;
+
+        for (int channel = 0; channel < 2; ++channel)
+            for (int i = 1; i < total; ++i)
+                maxStep = juce::jmax (maxStep, std::abs (buffer.getSample (channel, i)
+                                                         - buffer.getSample (channel, i - 1)));
+
+        // A hard switch jumps by the whole delayed signal; the 20 ms ramp keeps
+        // the step close to the sine's own slope.
+        check (maxStep < 0.05f, "changing the cued side ramps instead of clicking");
+
+        const auto settledStart = total - (int) (sampleRate * 0.2);
+        auto tailDelta = 0.0f;
+
+        for (int channel = 0; channel < 2; ++channel)
+            for (int i = settledStart; i < total; ++i)
+                tailDelta = juce::jmax (tailDelta, std::abs (buffer.getSample (channel, i)
+                                                             - referenceBuffer.getSample (channel, i)));
+
+        check (tailDelta < 1.0e-6f, "the ramp ends on the newly cued channel");
+    }
+
     void testMixBlendsDryAndDelayed()
     {
         MyFirstHaasPannerAudioProcessor processor;
@@ -293,6 +357,7 @@ int main()
     testDelayPlacement (48000.0);
     testDelayPlacement (96000.0);
     testLeftSideDelaysTheLeftChannel();
+    testSideChangeRamps();
     testMixBlendsDryAndDelayed();
     testZeroMixIsBitExact();
     testBypassPathsAreDry();

@@ -12,8 +12,6 @@ namespace
 
     // Enough for the top of the delay range at any rate the host will use.
     constexpr int maxDelayMilliseconds = 30;
-    constexpr double maxSampleRate = 192000.0;
-    constexpr int maxDelaySamples = (int) (maxDelayMilliseconds * maxSampleRate / 1000.0) + 4;
 }
 
 //==============================================================================
@@ -68,11 +66,13 @@ void MyFirstHaasPannerAudioProcessor::prepareToPlay (double sampleRate, int samp
 
     smoothedDelaySamples.reset (sampleRate, smoothingSeconds);
     smoothedMix.reset (sampleRate, smoothingSeconds);
+    smoothedSide.reset (sampleRate, smoothingSeconds);
 
     smoothedDelaySamples.setCurrentAndTargetValue (
         (float) ((double) delayParameter->load() * sampleRate * 0.001));
     smoothedMix.setCurrentAndTargetValue (
         bypassParameter->load() > 0.5f ? 0.0f : mixParameter->load() * 0.01f);
+    smoothedSide.setCurrentAndTargetValue (sideParameter->load() > 0.5f ? 1.0f : 0.0f);
 
     delayLine.prepare (2, juce::jmax (8, (int) std::ceil (sampleRate * 0.001 * maxDelayMilliseconds) + 4));
     delayLine.reset();
@@ -146,20 +146,28 @@ void MyFirstHaasPannerAudioProcessor::processInternal (juce::AudioBuffer<float>&
         return;
     }
 
-    const auto delayedChannel = sideParameter->load() > 0.5f ? 1 : 0;
-    auto* delayed = buffer.getWritePointer (delayedChannel);
+    smoothedSide.setTargetValue (sideParameter->load() > 0.5f ? 1.0f : 0.0f);
+
+    auto* left  = buffer.getWritePointer (0);
+    auto* right = buffer.getWritePointer (1);
 
     for (int i = 0; i < numSamples; ++i)
     {
-        delayLine.write (0, buffer.getSample (0, i));
-        delayLine.write (1, buffer.getSample (1, i));
+        delayLine.write (0, left[i]);
+        delayLine.write (1, right[i]);
 
         const auto samples = smoothedDelaySamples.getNextValue();
         const auto wet     = smoothedMix.getNextValue();
+        const auto side    = smoothedSide.getNextValue();
 
-        const auto delayedWet = delayLine.read (delayedChannel, samples);
+        // side is 0 while the left channel carries the cue and 1 for the right.
+        // Ramping the per-channel amount lets a side change crossfade instead
+        // of switching both channels at a block boundary.
+        const auto leftWet  = wet * (1.0f - side);
+        const auto rightWet = wet * side;
 
-        delayed[i] = delayed[i] * (1.0f - wet) + delayedWet * wet;
+        left[i]  += leftWet  * (delayLine.read (0, samples) - left[i]);
+        right[i] += rightWet * (delayLine.read (1, samples) - right[i]);
 
         delayLine.advance();
     }
