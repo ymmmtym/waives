@@ -422,6 +422,29 @@ int main()
         check (finite && mono.getMagnitude (0, 0, mono.getNumSamples()) < 1.0f,
                "a mono buffer is compressed and stays bounded");
 
+        // The wet path keeps one filter state per channel, so a mono buffer has
+        // to match the left channel of an identical stereo buffer. Processing
+        // the mono signal twice would step that state twice per sample.
+        {
+            MyFirstParallelCompressorAudioProcessor stereoProcessor;
+            useFlatCompressor (stereoProcessor, -30.0f, 10.0f);
+            setParameterValue (stereoProcessor, ParamIDs::mix, 100.0f);
+            prepare (stereoProcessor, 2);
+
+            juce::AudioBuffer<float> dual (2, mono.getNumSamples());
+            fillWithSine (dual, 1000.0, sampleRate);
+            dual.applyGain (0.5f);
+
+            processAll (stereoProcessor, dual);
+
+            auto maxDelta = 0.0f;
+
+            for (int i = 0; i < mono.getNumSamples(); ++i)
+                maxDelta = juce::jmax (maxDelta, std::abs (mono.getSample (0, i) - dual.getSample (0, i)));
+
+            check (maxDelta < 1.0e-6f, "mono matches the left channel of the same stereo signal");
+        }
+
         juce::AudioBuffer<float> silence (2, (int) (sampleRate * 0.2));
         silence.clear();
 

@@ -252,8 +252,10 @@ void MyFirstParallelCompressorAudioProcessor::processInternal (juce::AudioBuffer
 
         const auto wetGain = juce::Decibels::decibelsToGain (wetGainDb) * gain;
 
-        const auto wetLeft  = wetPath.processSample (0, dryLeft)  * wetGain;
-        const auto wetRight = wetPath.processSample (stereo ? 1 : 0, dryRight) * wetGain;
+        const auto wetLeft = wetPath.processSample (0, dryLeft) * wetGain;
+        // In mono both sides are the same signal: processing it twice would step
+        // channel 0's filter state twice per sample.
+        const auto wetRight = stereo ? wetPath.processSample (1, dryRight) * wetGain : wetLeft;
 
         auto outLeft  = dryLeft;
         auto outRight = dryRight;
