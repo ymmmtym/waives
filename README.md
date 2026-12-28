@@ -32,6 +32,7 @@ Linux では VST3 / CLAP / スタンドアローンを、macOS では加えて A
 | [`MyFirstConvolutionReverb`](plugins/MyFirstConvolutionReverb/) | コンボリューション・リバーブ | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCorrelationMeter`](plugins/MyFirstCorrelationMeter/) | ステレオ相関とモノ互換性のメーター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstCrossfeed`](plugins/MyFirstCrossfeed/) | ヘッドホン用クロスフィード（量 / カットオフ / ディレイ / ミックス） | VST3 / CLAP / Standalone / AU |
+| [`MyFirstCrossover`](plugins/MyFirstCrossover/) | 3 バンド LR4 クロスオーバー（バンド別ゲイン / ソロ） | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDJFilter`](plugins/MyFirstDJFilter/) | バイポーラ・パフォーマンスフィルター | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDeEsser`](plugins/MyFirstDeEsser/) | スプリットバンド・ディエッサー | VST3 / CLAP / Standalone / AU |
 | [`MyFirstDeHummer`](plugins/MyFirstDeHummer/) | ハム・ノイズ除去 | VST3 / CLAP / Standalone / AU |
