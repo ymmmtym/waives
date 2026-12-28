@@ -25,6 +25,16 @@ namespace
                                 : juce::String (hertz, 0) + " Hz";
     }
 
+    // "kHz" has to be tested before the plain number is read, or 1.00 kHz
+    // comes back as 1 Hz.
+    float parseHertz (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+        const auto value   = trimmed.getFloatValue();
+
+        return trimmed.containsIgnoreCase ("kHz") ? value * 1000.0f : value;
+    }
+
     juce::String formatDecibels (float decibels, int)
     {
         return (decibels > 0.0f ? "+" : "") + juce::String (decibels, 1) + " dB";
@@ -41,13 +51,15 @@ MyFirstCrossoverAudioProcessor::createParameterLayout()
         juce::ParameterID { ParamIDs::lowMid, versionHint }, "Low / Mid",
         makeLogRange (40.0f, 1000.0f, 200.0f), 250.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::midHigh, versionHint }, "Mid / High",
         makeLogRange (800.0f, 16000.0f, 3000.0f), 3000.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")
-            .withStringFromValueFunction (formatHertz)));
+            .withStringFromValueFunction (formatHertz)
+            .withValueFromStringFunction (parseHertz)));
 
     const auto gainRange = juce::NormalisableRange<float> { -24.0f, 12.0f, 0.1f };
 

@@ -255,5 +255,28 @@ int main()
                "state round-trips the crossover and the solo band");
     }
 
+    // The frequency display is what the host shows and what a saved preset
+    // stores, so it has to convert back: "1.00 kHz" must not read as 1 Hz.
+    {
+        MyFirstCrossoverAudioProcessor processor;
+
+        for (const auto* id : { ParamIDs::lowMid, ParamIDs::midHigh })
+        {
+            const auto* parameter = processor.getValueTreeState().getParameter (id);
+            auto worst = 0.0f;
+
+            for (int value = (int) std::ceil (parameter->getNormalisableRange().start);
+                 value <= (int) parameter->getNormalisableRange().end;
+                 value += 7)
+            {
+                const auto text    = parameter->getText (parameter->convertTo0to1 ((float) value), 0);
+                const auto parsed  = parameter->convertFrom0to1 (parameter->getValueForText (text));
+                worst = juce::jmax (worst, std::abs (parsed - (float) value));
+            }
+
+            check (worst <= 10.0f, "the frequency text converts back to the same value");
+        }
+    }
+
     return failureCount() == 0 ? 0 : 1;
 }
