@@ -117,6 +117,7 @@ void MyFirstAutoSwellAudioProcessor::prepareToPlay (double sampleRate, int sampl
 
     smoothedOutputGain.reset (sampleRate, rampSeconds);
     smoothedWet.reset (sampleRate, rampSeconds);
+    smoothedCurve.reset (sampleRate, rampSeconds);
 
     smoothedOutputGain.setCurrentAndTargetValue (
         juce::Decibels::decibelsToGain (outputParameter->load()));
@@ -125,6 +126,7 @@ void MyFirstAutoSwellAudioProcessor::prepareToPlay (double sampleRate, int sampl
     smoothedWet.setCurrentAndTargetValue (bypassParameter->load() > 0.5f
                                               ? 0.0f
                                               : mixParameter->load() * 0.01f);
+    smoothedCurve.setCurrentAndTargetValue (curveExponent (curveParameter->load()));
 
     swellGainPeak.store (0.0f, std::memory_order_relaxed);
 }
@@ -176,7 +178,7 @@ void MyFirstAutoSwellAudioProcessor::processInternal (juce::AudioBuffer<float>& 
     const auto swellSeconds  = juce::jmax (0.001f, swellParameter->load() * 0.001f);
     const auto riseIncrement = 1.0f / (swellSeconds * (float) sampleRate);
     const auto fallIncrement = 1.0f / ((float) gateReleaseSeconds * (float) sampleRate);
-    const auto exponent      = curveExponent (curveParameter->load());
+    smoothedCurve.setTargetValue (curveExponent (curveParameter->load()));
 
     const auto bypassed = forceBypass || bypassParameter->load() > 0.5f;
     smoothedWet.setTargetValue (bypassed ? 0.0f : mixParameter->load() * 0.01f);
@@ -208,7 +210,7 @@ void MyFirstAutoSwellAudioProcessor::processInternal (juce::AudioBuffer<float>& 
                         ? juce::jmin (1.0f, swellRamp + riseIncrement)
                         : juce::jmax (0.0f, swellRamp - fallIncrement);
 
-        const auto swellGain  = std::pow (swellRamp, exponent);
+        const auto swellGain  = std::pow (swellRamp, smoothedCurve.getNextValue());
         const auto wet        = smoothedWet.getNextValue();
         const auto outputGain = smoothedOutputGain.getNextValue();
 
