@@ -48,6 +48,23 @@ namespace
         }
     }
 
+    void processRange (MyFirstAutoSwellAudioProcessor& processor,
+                       juce::AudioBuffer<float>& buffer,
+                       int start,
+                       int length)
+    {
+        juce::MidiBuffer midi;
+
+        for (int offset = 0; offset < length; offset += blockSize)
+        {
+            const auto chunk = juce::jmin (blockSize, length - offset);
+
+            juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(),
+                                           buffer.getNumChannels(), start + offset, chunk);
+            processor.processBlock (view, midi);
+        }
+    }
+
     juce::AudioBuffer<float> makeSine (double frequency, double seconds,
                                        float amplitude, int numChannels = 2)
     {
@@ -191,6 +208,37 @@ int main()
                "the meter reports a near-unity swell gain");
         check (processor.getSwellGain() < 1.0e-6f,
                "reading the meter clears it");
+        processor.releaseResources();
+    }
+
+    //==========================================================================
+    // CURVE changes the swell shape, so moving it mid-swell has to ramp the
+    // exponent; a jump from 0.25 to 4.0 cuts the gain in a single sample.
+    {
+        MyFirstAutoSwellAudioProcessor processor;
+        setParameterValue (processor, ParamIDs::threshold, -30.0f);
+        setParameterValue (processor, ParamIDs::swell, 300.0f);
+        setParameterValue (processor, ParamIDs::curve, 0.0f);
+        prepare (processor);
+
+        auto buffer = makeSine (100.0, 0.8, 0.5f);
+        const auto total = buffer.getNumSamples();
+        // A quarter period after a 100 Hz zero crossing, so a gain step lands on
+        // a peak instead of on silence.
+        const auto sweepAt = (int) (sampleRate * 0.1) + 120;
+
+        processRange (processor, buffer, 0, sweepAt);
+        setParameterValue (processor, ParamIDs::curve, 100.0f);
+        processRange (processor, buffer, sweepAt, total - sweepAt);
+
+        auto maxStep = 0.0f;
+
+        for (int channel = 0; channel < 2; ++channel)
+            for (int i = 1; i < total; ++i)
+                maxStep = juce::jmax (maxStep, std::abs (buffer.getSample (channel, i)
+                                                         - buffer.getSample (channel, i - 1)));
+
+        check (maxStep < 0.02f, "moving CURVE mid-swell ramps the gain instead of stepping it");
         processor.releaseResources();
     }
 

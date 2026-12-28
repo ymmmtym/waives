@@ -83,6 +83,7 @@ private:
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedOutputGain;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedWet;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedCurve;
 
     // Detector and swell state. Reset in prepareToPlay() so a new session does
     // not start mid-swell.
