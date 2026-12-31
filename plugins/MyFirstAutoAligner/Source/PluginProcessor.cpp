@@ -213,6 +213,11 @@ void MyFirstAutoAlignerAudioProcessor::processInternal (juce::AudioBuffer<float>
 
 void MyFirstAutoAlignerAudioProcessor::measure()
 {
+    const auto windowAt = [this] (const std::array<float, ringSize>& ring, int index)
+    {
+        return ring[(size_t) ((writeIndex + ringSize - windowLength + index) % ringSize)];
+    };
+
     float energyLeft = 0.0f;
     float energyRight = 0.0f;
 
@@ -220,9 +225,8 @@ void MyFirstAutoAlignerAudioProcessor::measure()
     {
         if (i < windowLength)
         {
-            const auto index = (writeIndex + ringSize - windowLength + i) % ringSize;
-            const auto left  = ringLeft[(size_t) index];
-            const auto right = ringRight[(size_t) index];
+            const auto left  = windowAt (ringLeft, i);
+            const auto right = windowAt (ringRight, i);
 
             spectrumLeft[(size_t) i]  = { left, 0.0f };
             spectrumRight[(size_t) i] = { right, 0.0f };
@@ -267,31 +271,46 @@ void MyFirstAutoAlignerAudioProcessor::measure()
         }
     }
 
-    const auto normalisation = 1.0f / std::sqrt (energyProduct);
-    const auto normalised = juce::jlimit (-1.0f, 1.0f, peakValue * normalisation);
-
-    if (std::abs (normalised) < acceptanceThreshold)
-        return;
-
-    auto lag = (float) peakIndex;
+    const auto lagIndex = peakIndex >= windowLength ? peakIndex - fftSize : peakIndex;
 
     // Parabolic interpolation around the peak turns the integer bin offset into
-    // a sub-sample one, so the correction does not snap from bin to bin.
+    // a sub-sample one, so the correction does not snap from bin to bin. The
+    // scale of the transform cancels in this ratio.
     const auto previous = std::abs (spectrumLeft[(size_t) ((peakIndex + fftSize - 1) % fftSize)].real());
     const auto current  = std::abs (peakValue);
     const auto next     = std::abs (spectrumLeft[(size_t) ((peakIndex + 1) % fftSize)].real());
     const auto denominator = previous - 2.0f * current + next;
 
+    auto lag = (float) lagIndex;
+
     if (std::abs (denominator) > 1.0e-9f)
         lag += juce::jlimit (-0.5f, 0.5f, 0.5f * (previous - next) / denominator);
-
-    if (lag >= (float) windowLength)
-        lag -= (float) fftSize;
 
     // Under half a sample the pair is already aligned; snapping to zero keeps
     // the pass-through exact instead of interpolating on every block.
     if (std::abs (lag) < 0.5f)
         lag = 0.0f;
+
+    // Correlate the overlapping part of the window directly. The inverse
+    // transform carries an implementation-defined scale, and this value has to
+    // be a real correlation coefficient.
+    double dot = 0.0;
+
+    for (int i = 0; i < windowLength; ++i)
+    {
+        const auto j = i + lagIndex;
+
+        if (j < 0 || j >= windowLength)
+            continue;
+
+        dot += (double) windowAt (ringLeft, i) * (double) windowAt (ringRight, j);
+    }
+
+    const auto normalised = juce::jlimit (-1.0f, 1.0f,
+                                          (float) (dot / std::sqrt ((double) energyProduct)));
+
+    if (std::abs (normalised) < acceptanceThreshold)
+        return;
 
     detectedLagSamples.store (lag, std::memory_order_relaxed);
     detectedCorrelation.store (normalised, std::memory_order_relaxed);
@@ -307,7 +326,7 @@ void MyFirstAutoAlignerAudioProcessor::measure()
         autoDelayRight = -lag;
     }
 
-    detectedPolarity = peakValue < 0.0f ? -1.0f : 1.0f;
+    detectedPolarity = dot < 0.0 ? -1.0f : 1.0f;
 }
 
 //==============================================================================
