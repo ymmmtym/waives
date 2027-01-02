@@ -196,7 +196,7 @@ void MyFirstStereoMatrixAudioProcessor::processInternal (juce::AudioBuffer<float
         const auto dryLeft  = buffer.getSample (0, sample);
         const auto dryRight = stereo ? buffer.getSample (1, sample) : dryLeft;
 
-        const auto matrixLeft  = leftToLeft * dryLeft + rightToLeft * dryRight;
+        const auto matrixLeft  = leftToLeft * dryLeft + (stereo ? rightToLeft * dryRight : 0.0f);
         const auto matrixRight = leftToRight * dryLeft + rightToRight * dryRight;
 
         buffer.setSample (0, sample, dryLeft + wet * (matrixLeft - dryLeft));
